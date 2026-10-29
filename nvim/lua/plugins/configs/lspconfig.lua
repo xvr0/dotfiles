@@ -74,6 +74,13 @@ vim.lsp.config("vhdl_ls", {
   root_markers = { "vhdl_ls.toml", ".git" },
 })
 
+vim.lsp.config("verible", {
+  cmd = { mason_bin .. "verible-verilog-ls", "--rules_config_search" },
+  filetypes = { "systemverilog", "verilog" },
+  root_markers = { ".rules.verible_lint", "verible.filelist", ".git" },
+  workspace_required = false,
+})
+
 vim.lsp.config("pyright", {
   filetypes = { "python", "ipynb" },
 })
@@ -90,5 +97,6 @@ vim.lsp.enable {
   "matlab_ls",
   "pyright",
   "tinymist",
+  "verible",
   "vhdl_ls",
 }

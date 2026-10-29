@@ -1,5 +1,5 @@
 require("nvim-treesitter").install {
-  "c", "lua", "vim", "vimdoc", "query", "latex", "markdown",
+  "c", "lua", "vim", "vimdoc", "query", "latex", "markdown", "systemverilog",
 }
 
 vim.api.nvim_create_autocmd("FileType", {

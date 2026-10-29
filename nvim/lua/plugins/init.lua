@@ -71,6 +71,14 @@ return {
     opts = require "plugins.configs.conform",
   },
   {
+    -- Verilator lint on save for (System)Verilog; picks up the nearest verilator.f
+    "mfussenegger/nvim-lint",
+    ft = { "systemverilog", "verilog" },
+    config = function()
+      require "plugins.configs.lint"
+    end,
+  },
+  {
     -- LSP for code embedded in typst files
     "jmbuhr/otter.nvim",
     dependencies = { "nvim-treesitter/nvim-treesitter" },
