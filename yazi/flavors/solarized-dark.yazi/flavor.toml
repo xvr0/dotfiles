@@ -1,0 +1,143 @@
+## Color palette
+## Check https://github.com/rebelot/kanagawa.nvim for more details
+# sumiInk0      "#00212b" dark bg
+# sumiInk3      "#002b36" bg
+# sumiInk4      "#073642"
+# sumiInk6      "#586e75"
+# fujiWhite     "#839496" fg
+# oldWhite      "#93a1a1" dark fg
+# fujiGray      "#586e75"
+# peachRed      "#dc322f"
+# autumnRed     "#dc322f"
+# crystalBlue   "#268bd2"
+# waveRed       "#dc322f"
+# carpYellow    "#b58900"
+# springGreen   "#859900"
+# autumnGreen   "#859900"
+# oniViolet     "#6c71c4"
+# waveAqua1     "#2aa198"
+# surimiOrange  "#cb4b16"
+# waveAqua2     "#2aa198"
+
+[mgr]
+marker_copied = { fg = "#859900", bg = "#859900" }
+marker_cut = { fg = "#dc322f", bg = "#dc322f" }
+marker_marked = { fg = "#6c71c4", bg = "#6c71c4" }
+marker_selected = { fg = "#cb4b16", bg = "#cb4b16" }
+
+cwd = { fg = "#b58900" }
+
+find_keyword = { fg = "#cb4b16", bg = "#002b36" }
+find_position = {}
+
+count_copied = { fg = "#002b36", bg = "#859900" }
+count_cut = { fg = "#002b36", bg = "#dc322f" }
+count_selected = { fg = "#002b36", bg = "#cb4b16" }
+
+border_symbol = "│"
+border_style = { fg = "#839496" }
+
+[indicator]
+parent = { reversed = true }
+current = { reversed = true }
+preview = { reversed = true }
+
+[tabs]
+active = { fg = "#002b36", bg = "#268bd2" }
+inactive = { fg = "#268bd2", bg = "#073642" }
+
+sep_inner = { open = "", close = "" }
+sep_outer = { open = "", close = "" }
+
+
+[mode]
+normal_main = { fg = "#002b36", bg = "#268bd2" }
+normal_alt = { fg = "#268bd2", bg = "#073642" }
+select_main = { fg = "#002b36", bg = "#6c71c4" }
+select_alt = { fg = "#6c71c4", bg = "#073642" }
+unset_main = { fg = "#002b36", bg = "#b58900" }
+unset_alt = { fg = "#b58900", bg = "#073642" }
+
+
+[status]
+sep_left = { open = "", close = "" }
+sep_right = { open = "", close = "" }
+overall = { fg = "#93a1a1", bg = "#00212b" }
+
+progress_label = { fg = "#268bd2", bold = true }
+progress_normal = { fg = "#073642", bg = "#002b36" }
+progress_error = { fg = "#073642", bg = "#002b36" }
+
+perm_type = { fg = "#859900" }
+perm_read = { fg = "#b58900" }
+perm_write = { fg = "#dc322f" }
+perm_exec = { fg = "#2aa198" }
+perm_sep = { fg = "#6c71c4" }
+
+
+[pick]
+border = { fg = "#268bd2" }
+active = { fg = "#6c71c4", bold = true }
+inactive = {}
+
+[input]
+border = { fg = "#268bd2" }
+title = {}
+value = {}
+selected = { reversed = true }
+
+[completion]
+border = { fg = "#268bd2" }
+active = { reversed = true }
+inactive = {}
+
+[tasks]
+border = { fg = "#268bd2" }
+title = {}
+hovered = { fg = "#6c71c4" }
+
+[which]
+cols = 2
+separator = " - "
+separator_style = { fg = "#586e75" }
+mask = { bg = "#00212b" }
+rest = { fg = "#586e75" }
+cand = { fg = "#268bd2" }
+desc = { fg = "#586e75" }
+
+[help]
+on = { fg = "#2aa198" }
+run = { fg = "#6c71c4" }
+desc = {}
+hovered = { reversed = true, bold = true }
+footer = { fg = "#002b36", bg = "#839496" }
+
+[notify]
+title_info = { fg = "#859900" }
+title_warn = { fg = "#b58900" }
+title_error = { fg = "#dc322f" }
+
+[filetype]
+rules = [
+    # images
+    { mime = "image/*", fg = "#b58900" },
+
+    # media
+    { mime = "{audio,video}/*", fg = "#6c71c4" },
+
+    # archives
+    { mime = "application/{zip,rar,7z*,tar,gzip,xz,zstd,bzip*,lzma,compress,archive,cpio,arj,xar,ms-cab*}", fg = "#dc322f" },
+
+    # documents
+    { mime = "application/{pdf,doc,rtf,vnd.*}", fg = "#2aa198" },
+
+    # broken links
+    { url = "*", is = "orphan", fg = "#dc322f" },
+
+    # executables
+    { url = "*", is = "exec", fg = "#859900" },
+
+    # fallback
+    { url = "*", fg = "#839496" },
+    { url = "*/", fg = "#268bd2" },
+]

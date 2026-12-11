@@ -1,0 +1,180 @@
+#!/usr/bin/env bash
+# themectl - switch the colorscheme of i3, i3bar/i3blocks, kitty, nvim, tmux,
+#         dunst, zathura, yazi and GTK (file dialogs, Brave) in one go.
+#
+#   themectl                 print the current theme
+#   themectl <name>          switch to <name> (kanagawa-dark|-light, solarized-dark|-light)
+#   themectl toggle          switch between the dark and light variant
+#   themectl list            list available themes
+#   themectl apply           re-render the current theme (e.g. after editing a template)
+#
+# Layout (in ~/dotfiles/themes):
+#   palettes/<name>.sh    color palette, variables usable as {{var}} in templates
+#   templates/*           rendered to $STATE/<file> with the palette filled in
+#   kitty/<name>.conf     full kitty color theme, copied to $STATE/kitty.conf
+#   brave/manifest.json   browser theme -> brave/theme/ (gitignored; #rrggbb colors are
+#                         also available as {{var_rgb}} = "r, g, b")
+#
+# The chosen theme is stored in $STATE/current; the shell exports it as $THEME.
+#
+# Adding a theme: create palettes/<name>.sh and kitty/<name>.conf, plus a yazi
+# flavor in yazi/flavors/<yazi_flavor>.yazi
+# (and, for `themectl toggle`, name the pair <family>-dark / <family>-light).
+
+set -euo pipefail
+
+THEMES_DIR="$HOME/dotfiles/themes"
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/theme"
+DEFAULT=kanagawa-dark
+
+list() { for f in "$THEMES_DIR"/palettes/*.sh; do basename "$f" .sh; done; }
+current() { cat "$STATE/current" 2>/dev/null || echo "$DEFAULT"; }
+
+render() { # render <template> <output>
+    local line var
+    : >"$2.tmp"
+    while IFS= read -r line || [[ -n $line ]]; do
+        while [[ $line =~ \{\{([A-Za-z_][A-Za-z0-9_]*)\}\} ]]; do
+            var=${BASH_REMATCH[1]}
+            if [[ -z ${!var+x} ]]; then
+                echo "themectl: '$var' (used in $1) is not defined in palettes/$THEME.sh" >&2
+                rm -f "$2.tmp"; exit 1
+            fi
+            line=${line//"{{$var}}"/${!var}}
+        done
+        printf '%s\n' "$line" >>"$2.tmp"
+    done <"$1"
+    mv "$2.tmp" "$2"
+}
+
+apply() {
+    THEME=$1
+    local palette="$THEMES_DIR/palettes/$THEME.sh"
+    [[ -f $palette ]] || { echo "themectl: unknown theme '$THEME' (available: $(list | xargs))" >&2; exit 1; }
+
+    mkdir -p "$STATE"
+    # shellcheck source=/dev/null
+    source "$palette"
+    define_rgb
+
+    for tpl in "$THEMES_DIR"/templates/*; do
+        render "$tpl" "$STATE/$(basename "$tpl")"
+    done
+    cp "$THEMES_DIR/kitty/$THEME.conf" "$STATE/kitty.conf"
+    # Brave/Chromium theme: unpacked extension, load ~/dotfiles/themes/brave/theme once in
+    # brave://extensions (developer mode -> "Load unpacked")
+    mkdir -p "$THEMES_DIR/brave/theme"
+    render "$THEMES_DIR/brave/manifest.json" "$THEMES_DIR/brave/theme/manifest.json"
+    # recolor for the typst-preview page (second unpacked extension, load
+    # ~/dotfiles/themes/brave/typst once, like the theme)
+    mkdir -p "$THEMES_DIR/brave/typst"
+    render "$THEMES_DIR/brave-typst/manifest.json" "$THEMES_DIR/brave/typst/manifest.json"
+    render "$THEMES_DIR/brave-typst/content.js" "$THEMES_DIR/brave/typst/content.js"
+    # Dark Reader settings (page colors): import by hand in its settings ->
+    # Advanced -> Import Settings (it keeps its settings inside the browser)
+    darkreader_mode=1; [[ ${variant:-} == light ]] && darkreader_mode=0
+    render "$THEMES_DIR/darkreader/settings.json" "$THEMES_DIR/brave/theme/darkreader.json"
+    make_wallpaper
+    apply_gtk
+    echo "$THEME" >"$STATE/current"
+
+    reload
+}
+
+define_rgb() {
+    # for every #rrggbb palette color <var>, define <var>_rgb="r, g, b"
+    local v hex
+    for v in $(compgen -v); do
+        hex=${!v-}
+        [[ $hex =~ ^#[0-9A-Fa-f]{6}$ ]] || continue
+        printf -v "${v}_rgb" '%d, %d, %d' "0x${hex:1:2}" "0x${hex:3:2}" "0x${hex:5:2}"
+    done
+}
+
+make_wallpaper() {
+    # palette: wallpaper="#rrggbb" (solid color) or wallpaper="/path/to/image"
+    if [[ ${wallpaper:-} == \#* ]]; then
+        magick -size 64x64 "xc:$wallpaper" "$STATE/wallpaper.png"
+    elif [[ -n ${wallpaper:-} ]]; then
+        cp "${wallpaper/#\~/$HOME}" "$STATE/wallpaper.png"
+    fi
+}
+
+apply_gtk() {
+    [[ -n ${gtk_theme:-} ]] || return 0
+    local dark=0; [[ ${color_scheme:-} == prefer-dark ]] && dark=1
+    local ini
+    for ini in "$HOME/.config/gtk-3.0/settings.ini" "$HOME/.config/gtk-4.0/settings.ini"; do
+        [[ -f $ini ]] || continue
+        sed -i -e "s/^gtk-theme-name=.*/gtk-theme-name=$gtk_theme/" \
+               -e "s/^gtk-application-prefer-dark-theme=.*/gtk-application-prefer-dark-theme=$dark/" "$ini"
+    done
+    [[ -f $HOME/.gtkrc-2.0 ]] && sed -i "s/^gtk-theme-name=.*/gtk-theme-name=\"$gtk_theme\"/" "$HOME/.gtkrc-2.0"
+
+    # GTK4 / libadwaita only read ~/.config/gtk-4.0/gtk.css: point it at the theme
+    # (Adwaita is built in -> no css, libadwaita follows color-scheme by itself)
+    local g4="$HOME/.config/gtk-4.0" src="/usr/share/themes/$gtk_theme/gtk-4.0" f
+    for f in assets gtk.css gtk-dark.css; do
+        if [[ -L $g4/$f || ! -e $g4/$f ]]; then
+            rm -f "$g4/$f"
+            [[ -e $src/$f ]] && ln -s "$src/$f" "$g4/$f"
+        fi
+    done
+
+    # gsettings -> xdg-desktop-portal tells Brave/Chromium + libadwaita apps (live)
+    if command -v gsettings >/dev/null; then
+        gsettings set org.gnome.desktop.interface gtk-theme "$gtk_theme" 2>/dev/null || true
+        gsettings set org.gnome.desktop.interface color-scheme "${color_scheme:-default}" 2>/dev/null || true
+    fi
+
+    # xsettingsd (if installed) switches running GTK3 apps live on X11
+    if command -v xsettingsd >/dev/null; then
+        mkdir -p "$HOME/.config/xsettingsd"
+        printf 'Net/ThemeName "%s"\nGtk/ApplicationPreferDarkTheme %s\n' "$gtk_theme" "$dark" \
+            >"$HOME/.config/xsettingsd/xsettingsd.conf"
+        if pgrep -x xsettingsd >/dev/null; then pkill -HUP -x xsettingsd
+        elif [[ -n ${DISPLAY:-} ]]; then setsid -f xsettingsd >/dev/null 2>&1
+        fi
+    fi
+}
+
+reload() {
+    # kitty re-reads its config on SIGUSR1
+    pkill -USR1 -x kitty 2>/dev/null || true
+    # nvim: autocmd on SIGUSR1 re-reads $STATE/nvim.lua (see nvim kanagawa.lua)
+    pkill -USR1 -x nvim 2>/dev/null || true
+    # i3 + bar (restarts i3blocks with the new config)
+    if [[ -n ${DISPLAY:-} ]] && pgrep -x i3 >/dev/null; then
+        i3-msg -q reload || true
+        [[ -f $STATE/wallpaper.png ]] && feh --no-fehbg --bg-scale "$STATE/wallpaper.png" || true
+    fi
+    # tmux status line
+    if tmux info &>/dev/null; then
+        tmux source-file "$HOME/.tmux.conf" 2>/dev/null || true
+    fi
+    # dunst
+    if pgrep -x dunst >/dev/null; then
+        dunstctl reload 2>/dev/null || true
+    fi
+    # zathura: every open window re-reads its config over D-Bus
+    busctl --user list --no-legend 2>/dev/null | awk '$1 ~ /^org\.pwmt\.zathura\.PID-/ {print $1}' |
+        while read -r name; do
+            busctl --user call "$name" /org/pwmt/zathura org.pwmt.zathura SourceConfig >/dev/null 2>&1 || true
+        done
+    # yazi picks its flavor from the terminal background on start -> just reopen it
+}
+
+case "${1:-}" in
+    "")       current ;;
+    list|ls)  list ;;
+    apply)    apply "$(current)" ;;
+    toggle)
+        cur=$(current)
+        case $cur in
+            *-dark)  apply "${cur%-dark}-light" ;;
+            *-light) apply "${cur%-light}-dark" ;;
+            *) echo "themectl: don't know how to toggle '$cur'" >&2; exit 1 ;;
+        esac ;;
+    -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *)        apply "$1" ;;
+esac

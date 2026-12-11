@@ -1,0 +1,4 @@
+[mgr]
+prepend_keymap = [
+	{ on = "p", run = "plugin bak-paste", desc = "Paste (back up existing file as .bak)" },
+]
