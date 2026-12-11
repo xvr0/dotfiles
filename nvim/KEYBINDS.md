@@ -18,6 +18,17 @@ Modes: **n** normal, **v** visual, **i** insert, **t** terminal.
 | `J` / `K` | v | Move selected lines down / up |
 | `<leader>pd` | n | Open PDF path under cursor in zathura |
 
+## Surround (nvim-surround)
+
+| Key | Mode | Action |
+|---|---|---|
+| `ds(` | n | Delete surrounding `()`, keep content (works with `[ { " ' t` …) |
+| `cs([` | n | Change surrounding `()` to `[]` |
+| `ys{motion}(` | n | Wrap motion in `()`, e.g. `ysiw(`, `ys$"` |
+| `S(` | v | Wrap selection in `()` |
+
+Opening bracket (`(`) adds inner spaces `( x )`, closing (`)`) doesn't `(x)`.
+
 ## Buffers & windows
 
 | Key | Mode | Action |
@@ -26,6 +37,7 @@ Modes: **n** normal, **v** visual, **i** insert, **t** terminal.
 | `<C-Tab>` | n | Previous buffer |
 | `<C-h/j/k/l>` | n | Move between splits and tmux panes (vim-tmux-navigator) |
 | `<C-\>` | n | Jump to previous split/pane (vim-tmux-navigator) |
+| `<leader>E` | n | Reload buffer from disk (auto-reloads on focus too; old version gets staged in git so external edits show as hunks) |
 
 ## Terminal mode
 
@@ -56,6 +68,7 @@ Modes: **n** normal, **v** visual, **i** insert, **t** terminal.
 | `K` | n | Hover docs |
 | `<C-k>` | n, i | Signature help |
 | `<leader>rn` | n | Rename symbol |
+| `<leader>ri` | n | Inline variable: replace uses with `(expr)`, delete assignment |
 | `<leader>ca` | n, v | Code action |
 | `<leader>fm` | n | Format buffer |
 | `<leader>wa` | n | Add workspace folder |
@@ -68,6 +81,7 @@ Modes: **n** normal, **v** visual, **i** insert, **t** terminal.
 |---|---|---|
 | `<leader>e` | n | Show diagnostics for current line |
 | `<leader>q` | n | Send diagnostics to location list |
+| `gn` / `gN` | n | Jump to next / previous diagnostic and show it in a popup (also built-in `]d` / `[d`) |
 
 ## Completion (blink.cmp, insert mode)
 
@@ -81,11 +95,20 @@ Modes: **n** normal, **v** visual, **i** insert, **t** terminal.
 | `<C-f>` / `<C-b>` | Scroll docs down / up |
 | `<Tab>` / `<S-Tab>` | Jump to next / previous snippet field |
 
+## Git changes (gitsigns)
+
+| Key | Mode | Action |
+|---|---|---|
+| `]c` / `[c` | n | Jump to next / previous changed hunk (native diff jump in diff mode) |
+| `<leader>gn` / `<leader>gN` | n | Jump to next / previous changed hunk |
+| `<leader>gp` | n | Preview the change under cursor (shows old lines) |
+| `<leader>gr` | n | Revert the change under cursor |
+
 ## Tmux runner / REPL
 
 | Key | Mode | Action |
 |---|---|---|
-| `<leader>x` | n | Run current file in tmux (sv/v: run testbench in iverilog; vhd: run testbench in GHDL; RTL schematic: `:HDLpreview`) |
+| `<leader>x` | n | Run current file in tmux (typst: toggle `typst watch` + zathura with autosave; tex: toggle `VimtexCompile`; sv/v: run testbench in iverilog; vhd: run testbench in GHDL; RTL schematic: `:HDLpreview`) |
 | `<leader>y` | n | Repeat last tmux command |
 | `<leader>rr` | n | Send current cell to tmux REPL |
 

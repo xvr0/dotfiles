@@ -11,10 +11,45 @@ return {
       require "plugins.configs.kanagawa"
     end,
   },
+  {
+    -- used by `themectl solarized-dark|solarized-light` (loaded on :colorscheme solarized)
+    "maxmx03/solarized.nvim",
+    lazy = true,
+    opts = { transparent = { enabled = true } },
+  },
   { "nvim-tree/nvim-web-devicons", opts = {} },
   { "echasnovski/mini.statusline", opts = {} },
   { "akinsho/bufferline.nvim", opts = require "plugins.configs.bufferline" },
-  { "lewis6991/gitsigns.nvim", opts = {} },
+  {
+    "lewis6991/gitsigns.nvim",
+    opts = {
+      on_attach = function(bufnr)
+        local gs = require "gitsigns"
+        local function map(lhs, rhs, desc)
+          vim.keymap.set("n", lhs, rhs, { buffer = bufnr, desc = desc })
+        end
+        -- in diff mode keep vim's native ]c / [c
+        map("]c", function()
+          if vim.wo.diff then
+            vim.cmd.normal { "]c", bang = true }
+          else
+            gs.nav_hunk "next"
+          end
+        end, "Next git change")
+        map("[c", function()
+          if vim.wo.diff then
+            vim.cmd.normal { "[c", bang = true }
+          else
+            gs.nav_hunk "prev"
+          end
+        end, "Previous git change")
+        map("<leader>gn", function() gs.nav_hunk "next" end, "Next git change")
+        map("<leader>gN", function() gs.nav_hunk "prev" end, "Previous git change")
+        map("<leader>gp", gs.preview_hunk, "Preview git change")
+        map("<leader>gr", gs.reset_hunk, "Revert git change")
+      end,
+    },
+  },
   {
     "nvimdev/indentmini.nvim",
     event = { "BufReadPre", "BufNewFile" },
@@ -42,6 +77,12 @@ return {
     opts = require "plugins.configs.telescope",
   },
   { "rbgrouleff/bclose.vim" },
+
+  -------------------------------
+  -- Editing
+  -------------------------------
+  -- ds( delete, cs([ change, ysiw( wrap, visual S( wrap selection
+  { "kylechui/nvim-surround", version = "^3.0.0", event = "VeryLazy", opts = {} },
 
   -------------------------------
   -- Treesitter / LSP / formatting

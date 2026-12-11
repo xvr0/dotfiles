@@ -29,6 +29,8 @@ return {
   keymap = {
     preset = "default",
     ["<CR>"] = { "accept", "fallback" },
+    -- close the menu without accepting, then insert a plain newline
+    ["<S-CR>"] = { function(cmp) cmp.hide() end, "fallback" },
     ["<C-b>"] = { "scroll_documentation_up", "fallback" },
     ["<C-f>"] = { "scroll_documentation_down", "fallback" },
   },

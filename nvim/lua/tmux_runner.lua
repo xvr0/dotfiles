@@ -29,6 +29,8 @@ end
 function M.run_file()
   vim.cmd "w"
   local ft = vim.bo.filetype
+  if ft == "typst" then return require("typst_watch").toggle() end -- runs in background, not tmux
+  if ft == "tex" then return vim.cmd "VimtexCompile" end -- toggles continuous latexmk + zathura
   local filename = vim.fn.shellescape(vim.fn.expand "%")
   local full_path = vim.fn.expand "%:p"
   local base_name = vim.fn.expand "%:r"

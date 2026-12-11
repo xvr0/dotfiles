@@ -75,10 +75,15 @@ vim.lsp.config("vhdl_ls", {
 })
 
 vim.lsp.config("verible", {
-  cmd = { mason_bin .. "verible-verilog-ls", "--rules_config_search" },
+  -- UPPER_CASE localparams are fine
+  cmd = { mason_bin .. "verible-verilog-ls", "--rules_config_search", "--rules=-parameter-name-style" },
   filetypes = { "systemverilog", "verilog" },
   root_markers = { ".rules.verible_lint", "verible.filelist", ".git" },
   workspace_required = false,
+  -- verible both pushes and serves pull diagnostics, which shows every one twice
+  on_init = function(client)
+    client.server_capabilities.diagnosticProvider = nil
+  end,
 })
 
 vim.lsp.config("pyright", {

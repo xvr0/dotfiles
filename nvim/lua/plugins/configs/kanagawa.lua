@@ -51,4 +51,24 @@ require("kanagawa").setup {
   end,
 }
 
-vim.cmd "colorscheme kanagawa"
+-- follow the system theme written by ~/.scripts/themectl
+local theme_file = vim.fn.expand "~/.local/state/theme/nvim.lua"
+
+local function apply_system_theme()
+  local ok, theme = pcall(dofile, theme_file)
+  if not ok or type(theme) ~= "table" then
+    theme = { background = "dark", colorscheme = "kanagawa" }
+  end
+  vim.o.background = theme.background
+  vim.cmd.colorscheme(theme.colorscheme)
+end
+
+apply_system_theme()
+
+-- `themectl <name>` sends SIGUSR1 to every nvim -> switch live
+vim.api.nvim_create_autocmd("Signal", {
+  pattern = "SIGUSR1",
+  callback = function()
+    vim.schedule(apply_system_theme)
+  end,
+})

@@ -33,6 +33,7 @@ o.smartcase = true
 
 -- Behaviour
 o.mouse = "a"
+o.mousescroll = "ver:1,hor:2" -- 1 line per wheel/touchpad event for smoother scrolling
 o.clipboard = "unnamedplus"
 o.timeoutlen = 400
 o.undofile = true

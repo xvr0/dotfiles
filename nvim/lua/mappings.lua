@@ -6,12 +6,13 @@ local runner = require "tmux_runner"
 -------------------------------
 map("n", "<leader><leader>", "<cmd>w<CR>")
 map("n", "<C-s>", "<cmd>w<CR>")
-map("n", "zz", "ZZ")
+-- map("n", "zz", "ZZ")
 map("n", "<leader>nh", "<cmd>noh<CR>")
 map("n", "<leader>u", "<cmd>undo<CR>")
 map("n", "U", "<cmd>redo<CR>")
 map("n", "<C-c>", "<cmd>%y+<CR>", { desc = "Copy whole file" })
 map("n", "<leader>s", [[:%s/\<<C-r><C-w>\>/<C-r><C-w>/gI<Left><Left><Left>]], { desc = "Substitute word under cursor" })
+map("n", "<leader>ri", function() require("inline_var").inline() end, { desc = "Inline variable on current line" })
 
 -- move selected lines
 map("v", "J", ":m '>+1<CR>gv=gv")
@@ -33,6 +34,9 @@ map("n", "<leader>fb", function() require("telescope.builtin").buffers() end, { 
 -------------------------------
 map("n", "<leader>e", vim.diagnostic.open_float, { desc = "Show line diagnostics" })
 map("n", "<leader>q", vim.diagnostic.setloclist, { desc = "Open diagnostics list" })
+-- normal mode only: `cgn` / `dgn` (operate on next search match) keep working
+map("n", "gn", function() vim.diagnostic.jump { count = 1, float = true } end, { desc = "Next diagnostic" })
+map("n", "gN", function() vim.diagnostic.jump { count = -1, float = true } end, { desc = "Previous diagnostic" })
 
 -------------------------------
 -- TERMINAL MODE

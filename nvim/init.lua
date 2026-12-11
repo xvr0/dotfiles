@@ -1,6 +1,7 @@
 require "options"
 require "mappings"
 require "commands"
+require "autoreload"
 
 -- bootstrap lazy.nvim
 local lazypath = vim.fn.stdpath "data" .. "/lazy/lazy.nvim"
