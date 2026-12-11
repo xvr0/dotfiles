@@ -3,6 +3,9 @@
 ###############
 
 export EDITOR=nvim
+
+# colorscheme of the whole setup, switch with `themectl <name>` / `themectl toggle`
+export THEME="$(cat ~/.local/state/theme/current 2>/dev/null || echo kanagawa-dark)"
 export ZSH="$HOME/.oh-my-zsh"
 
 # IHP PDK
@@ -75,7 +78,8 @@ alias cl='~/clean.sh'
 alias cb='tee >(xclip -selection clipboard)'
 alias del='trash-put'
 alias tvim='NVIM_APPNAME=nvim-tmux nvim'
-alias matlab="LD_PRELOAD=\"/usr/lib/libgnutls.so.30 /usr/lib/libstdc++.so.6 /usr/lib/libgcc_s.so.1\" ~/matlab_latest/bin/matlab"
+# libcups stub: system libcups pulls in gnutls -> leancrypto, whose lc_init hijacks MATLAB licensing (segfault in lc_new_job). Source: matlab/cups_stub.c
+alias matlab="LD_LIBRARY_PATH=$HOME/.local/lib/matlab-cups-stub ~/matlab_latest/bin/matlab"
 
 ###############
 # fzf         #
@@ -140,3 +144,12 @@ function y() {
     fi
     rm -f -- "$tmp"
 }
+alias eda='docker start iic-osic-tools_xserver_uid_1000 >/dev/null; docker exec -it -w /foss/designs iic-osic-tools_xserver_uid_1000 bash'
+alias edat='~/bin/eda-tmux.sh'
+export PATH=$HOME/riscv/bin:$PATH
+export PATH=/opt/riscv-gnu-toolchain-multi/bin/:$PATH
+export PATH=$HOME/lvas/ModernSystemDesign/riscv-tiny-rv32i/isa/build/lib:$PATH
+export PATH=$HOME/lvas/ModernSystemDesign/riscv-vp-plusplus/vp/build/bin:$PATH
+
+export GOWIN_PACK=~/apicula-tlvds/gowin_pack
+export OSS_CAD=~/oss-cad-suite
