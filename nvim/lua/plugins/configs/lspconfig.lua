@@ -94,6 +94,18 @@ vim.lsp.config("jdtls", {
   root_markers = { "pom.xml", "gradlew", "build.gradle", ".git" },
 })
 
+-- LaTeX: completion (\ref, \cite, environments), symbols and the errors of the
+-- last latexmk run (read from the .log) + chktex lints on save
+vim.lsp.config("texlab", {
+  -- mason's build; an old ~/.cargo/bin/texlab (4.3) comes first on PATH and panics
+  cmd = { vim.fn.stdpath "data" .. "/mason/bin/texlab" },
+  settings = {
+    texlab = {
+      chktex = { onOpenAndSave = true, onEdit = false },
+    },
+  },
+})
+
 vim.lsp.enable {
   "clangd",
   "jdtls",
@@ -101,6 +113,7 @@ vim.lsp.enable {
   "lua_ls",
   "matlab_ls",
   "pyright",
+  "texlab",
   "tinymist",
   "verible",
   "vhdl_ls",

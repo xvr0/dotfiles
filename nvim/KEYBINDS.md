@@ -1,6 +1,6 @@
 # Neovim keybinds
 
-Leader is `<Space>`. Local leader is `\` (the default, used by vimtex).
+Leader is `<Space>`. Local leader is `\` (the default, used by the LaTeX keys).
 Modes: **n** normal, **v** visual, **i** insert, **t** terminal.
 
 ## General
@@ -108,8 +108,11 @@ Opening bracket (`(`) adds inner spaces `( x )`, closing (`)`) doesn't `(x)`.
 
 | Key | Mode | Action |
 |---|---|---|
-| `<leader>x` | n | Run current file in tmux (typst: toggle `typst watch` + zathura with autosave; tex: toggle `VimtexCompile`; sv/v: run testbench in iverilog; vhd: run testbench in GHDL; RTL schematic: `:HDLpreview`) |
-| `<leader>y` | n | Repeat last tmux command |
+| `<leader>x` | n | Run current file in tmux (typst: toggle `typst watch` + zathura with autosave; tex: toggle continuous `latexmk` + zathura (recompiles on save), see LaTeX; sv/v: run testbench in iverilog; vhd: run testbench in GHDL; RTL schematic: `:HDLpreview`) |
+| `<leader>m` | n | Run `make` in the tmux pane (dir: nearest Makefile above the file, else cwd) |
+| `<leader>M` | n | Run `make <target>` in the tmux pane (prompts, remembers the last target) |
+| `<leader>z` | n | Type any shell command and run it in the tmux pane, in nvim's cwd (`<Tab>` completes, `<Up>` history) |
+| `<leader>y` | n | Repeat last tmux command (`<leader>x`, `m`, `M` or `z`) |
 | `<leader>rr` | n | Send current cell to tmux REPL |
 
 ## Claude Code (claudecode.nvim)
@@ -128,14 +131,28 @@ Opening bracket (`(`) adds inner spaces `( x )`, closing (`)`) doesn't `(x)`.
 
 ## LaTeX
 
+No vimtex: `lua/latex_watch.lua` (latexmk + zathura), `lua/latex_edit.lua` (treesitter edits),
+texlab LSP for completion, errors and symbols. Engine per file: `% !TeX program = xelatex`
+(default lualatex); sub-files: `% !TeX root = main.tex`. Ctrl-click in zathura jumps to the source.
+
 | Key | Mode | Action |
 |---|---|---|
+| `<leader>x` / `\ll` | n | Start/stop continuous compile (recompiles on save, zathura opens after the first build) |
+| `\lv` | n | Forward search: show cursor position in zathura |
+| `\lc` | n | Clean aux files (`latexmk -c`) |
+| `\le` | n | Errors/warnings in the location list |
+| `\lt` | n | Table of contents (document symbols) |
+| `\b` / `\i` / `\e` | n, v | Toggle `\textbf` / `\textit` / `\emph` on word or selection (`\mathbf`, `\mathit`, `\mathrm` in math) |
+| `dse` / `cse` | n | Delete / change surrounding environment (`cse` also turns `\[ \]` into an environment) |
+| `tse` | n | Toggle star: `equation` <-> `equation*` |
+| `ts$` | n | Cycle math: `$..$` -> `\[..\]` -> `equation` -> `$..$` |
+| `ds$` | n | Delete surrounding math delimiters |
+| `dsc` / `csc` | n | Delete / change surrounding command (`\textbf{x}` -> `x`) |
+| `ie` / `ae` | o, v | Inner / around environment |
+| `i$` / `a$` | o, v | Inner / around math |
+| `]]` / `[[` | n, v, o | Next / previous section |
+| `ys{motion}e` / `ys{motion}c` / `ys{motion}$` | n | Surround with environment / command / `$` (nvim-surround) |
 | `<leader>tx` | n | Launch TeXpresso on current file |
-| `\ll` | n | vimtex: start/stop continuous compile |
-| `\lv` | n | vimtex: forward search in zathura |
-| `\lc` | n | vimtex: clean aux files |
-| `\le` | n | vimtex: show errors |
-| `\lt` | n | vimtex: table of contents |
 
 ## Notes
 

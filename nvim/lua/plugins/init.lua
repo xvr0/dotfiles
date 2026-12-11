@@ -211,32 +211,6 @@ return {
   -- LaTeX
   -------------------------------
   {
-    "lervag/vimtex",
-    lazy = false, -- vimtex must not be lazy loaded
-    init = function()
-      vim.g.vimtex_view_method = "zathura"
-      vim.g.vimtex_compiler_latexmk_engines = { _ = "-lualatex" }
-      vim.g.vimtex_compiler_latexmk = {
-        build_dir = "",
-        callback = 1,
-        continuous = 1,
-        executable = "latexmk",
-        hooks = {},
-        options = {
-          "-verbose",
-          "-file-line-error",
-          "-synctex=1",
-          "-interaction=nonstopmode",
-          "-shell-escape",
-        },
-      }
-      vim.g.vimtex_quickfix_mode = 0
-      vim.g.vimtex_spell_enabled = 1
-      vim.g.tex_conceal = "abdmg"
-      vim.opt.conceallevel = 2
-    end,
-  },
-  {
     "let-def/texpresso.vim",
     ft = { "tex", "latex" },
     keys = {

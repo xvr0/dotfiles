@@ -53,6 +53,9 @@ map("t", "<C-l>", "<C-\\><C-n><C-w>l")
 -- TMUX RUNNER / REPL
 -------------------------------
 map("n", "<leader>x", runner.run_file, { desc = "Run file in tmux", silent = true })
+map("n", "<leader>m", function() runner.make(false) end, { desc = "Run make in tmux", silent = true })
+map("n", "<leader>M", function() runner.make(true) end, { desc = "Run make <target> in tmux", silent = true })
+map("n", "<leader>z", runner.custom, { desc = "Run a shell command in tmux" })
 map("n", "<leader>y", runner.repeat_last, { desc = "Repeat last tmux command", silent = true })
 map("n", "<leader>rr", runner.send_cell, { desc = "Evaluate cell in tmux REPL", silent = true })
 

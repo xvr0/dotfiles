@@ -2,33 +2,8 @@
 -- Calling toggle() on a file that is already being watched stops the watcher.
 local M = {}
 
-M.autosave_delay = 500 -- ms of idle time before auto-saving while watching
-
 local jobs = {} -- full_path -> job id
 local stop_autosave = {} -- full_path -> cleanup fn
-
--- save the buffer shortly after edits stop, so `typst watch` recompiles near-live
-local function enable_autosave(buf)
-  local timer = vim.uv.new_timer()
-  local group = vim.api.nvim_create_augroup("typst_autosave_" .. buf, { clear = true })
-  vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI" }, {
-    group = group,
-    buffer = buf,
-    callback = function()
-      timer:stop()
-      timer:start(M.autosave_delay, 0, vim.schedule_wrap(function()
-        if vim.api.nvim_buf_is_valid(buf) and vim.bo[buf].modified then
-          vim.api.nvim_buf_call(buf, function() vim.cmd "silent! noautocmd update" end)
-        end
-      end))
-    end,
-  })
-  return function()
-    vim.api.nvim_del_augroup_by_id(group)
-    timer:stop()
-    timer:close()
-  end
-end
 
 local function open_viewer(pdf)
   local tries = 0
@@ -85,7 +60,7 @@ function M.toggle()
     return
   end
   jobs[src] = job
-  stop_autosave[src] = enable_autosave(vim.api.nvim_get_current_buf())
+  stop_autosave[src] = require("autosave").enable(vim.api.nvim_get_current_buf())
   vim.notify("typst watch started", vim.log.levels.INFO)
   open_viewer(pdf)
 end

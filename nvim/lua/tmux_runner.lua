@@ -30,7 +30,7 @@ function M.run_file()
   vim.cmd "w"
   local ft = vim.bo.filetype
   if ft == "typst" then return require("typst_watch").toggle() end -- runs in background, not tmux
-  if ft == "tex" then return vim.cmd "VimtexCompile" end -- toggles continuous latexmk + zathura
+  if ft == "tex" then return require("latex_watch").toggle() end -- continuous latexmk + zathura
   local filename = vim.fn.shellescape(vim.fn.expand "%")
   local full_path = vim.fn.expand "%:p"
   local base_name = vim.fn.expand "%:r"
@@ -83,6 +83,45 @@ function M.run_file()
     return
   end
   if not ensure_pane(repl_start) then return end
+  last_cmd = cmd
+  send_keys(cmd)
+end
+
+-- Run make in the tmux pane, in the nearest directory above the current file
+-- that has a Makefile (else Neovim's cwd). With ask = true, prompt for targets.
+local last_target = ""
+function M.make(ask)
+  vim.cmd "silent! wall"
+  local dir = vim.fs.root(0, { "Makefile", "makefile", "GNUmakefile" }) or vim.fn.getcwd()
+  local function run(target)
+    local cmd = "make -C " .. vim.fn.shellescape(dir) .. (target ~= "" and " " .. target or "")
+    if not ensure_pane() then return end
+    last_cmd = cmd
+    send_keys(cmd)
+  end
+  if not ask then return run "" end
+  vim.ui.input({ prompt = "make ", default = last_target }, function(target)
+    if not target then return end
+    last_target = target
+    run(target)
+  end)
+end
+
+-- Prompt for any shell command and run it in the tmux pane, in Neovim's cwd
+-- (the pane cd's there first if it is elsewhere). <Tab> completes commands and
+-- paths, <Up>/<Down> walk the history of earlier commands.
+function M.custom()
+  local dir = vim.fn.getcwd()
+  local ok, cmd = pcall(vim.fn.input, {
+    prompt = vim.fn.fnamemodify(dir, ":~") .. " $ ",
+    completion = "shellcmdline",
+    cancelreturn = "",
+  })
+  if not ok or vim.trim(cmd) == "" then return end
+  vim.cmd "silent! wall"
+  if not ensure_pane() then return end
+  local pane_dir = vim.trim(vim.fn.system "tmux display-message -p -t .+ '#{pane_current_path}'")
+  if pane_dir ~= dir then send_keys("cd " .. vim.fn.shellescape(dir)) end
   last_cmd = cmd
   send_keys(cmd)
 end

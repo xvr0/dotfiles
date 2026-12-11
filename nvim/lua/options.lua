@@ -39,6 +39,9 @@ o.timeoutlen = 400
 o.undofile = true
 o.backupcopy = "yes"
 
+-- LaTeX: built-in syntax conceals accents, bold/italic, delimiters, math symbols, greek
+vim.g.tex_conceal = "abdmg"
+
 -- Filetypes
 vim.filetype.add {
   extension = {
