@@ -85,7 +85,7 @@ Modes: **n** normal, **v** visual, **i** insert, **t** terminal.
 
 | Key | Mode | Action |
 |---|---|---|
-| `<leader>x` | n | Run current file in tmux |
+| `<leader>x` | n | Run current file in tmux (sv/v: run testbench in iverilog; vhd: run testbench in GHDL; RTL schematic: `:HDLpreview`) |
 | `<leader>y` | n | Repeat last tmux command |
 | `<leader>rr` | n | Send current cell to tmux REPL |
 

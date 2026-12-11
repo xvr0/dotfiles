@@ -46,6 +46,28 @@ function M.run_file()
     else
       cmd = "g++ $([ -f compile_flags.txt ] && cat compile_flags.txt ) " .. filename .. " -o " .. base_name .. " && ./" .. base_name
     end
+  elseif ft == "systemverilog" or ft == "verilog" then
+    -- testbench: compile with Icarus (missing modules are looked up as <name>.sv/.v
+    -- next to the file), keep the .vvp out of the project dir
+    local dir = vim.fn.shellescape(vim.fn.expand "%:p:h")
+    local vvp = "/tmp/nvim_iverilog_" .. vim.fn.expand "%:t:r" .. ".vvp"
+    cmd = "iverilog -g2012 -y " .. dir .. " -Y .sv -Y .v -o " .. vvp .. " " .. filename .. " && vvp -n " .. vvp
+  elseif ft == "vhdl" then
+    -- testbench: import every VHDL file next to it (so the DUT is found), then
+    -- build and run the last entity of this file with GHDL
+    local entity
+    for _, line in ipairs(vim.api.nvim_buf_get_lines(0, 0, -1, false)) do
+      entity = line:lower():match "^%s*entity%s+([%w_]+)%s+is" or entity
+    end
+    if not entity then
+      vim.notify("No entity found in this file", vim.log.levels.WARN)
+      return
+    end
+    local dir = vim.fn.expand "%:p:h"
+    local work = "/tmp/nvim_ghdl/" .. vim.fn.sha256(dir):sub(1, 12) -- one work library per directory
+    local opts = " --std=08 --workdir=" .. work .. " "
+    cmd = "mkdir -p " .. work .. " && ghdl -i" .. opts .. vim.fn.shellescape(dir) .. "/*.vhd*"
+      .. " && ghdl -m" .. opts .. entity .. " && ghdl -r" .. opts .. entity
   elseif ft == "julia" then
     cmd = 'include("' .. full_path .. '")'
     repl_start = 'julia -i "' .. full_path .. '"'
