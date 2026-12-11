@@ -21,36 +21,24 @@ set $ws8 "8"
 set $ws9 "9"
 set $ws10 "10"
 
-# colors (kanagawa)
-set $fg       #DCD7BA
-set $bg       #1F1F28
-set $red      #E82424
-set $green    #98BB6C
-set $yellow   #E6C384
-set $blue     #7E9CD8
-set $purple   #957FB8
-set $aqua     #7AA89F
-set $gray     #727169
-set $darkgray #16161D
-set $white    #DCD7BA
+# colors, window colors and the bar: written by ~/.scripts/themectl from
+# themes/templates/i3-colors.conf. i3 variables don't cross file boundaries, so
+# everything that uses a color has to live in that file.
+# colors-default.conf (dark) is used until themectl has run once.
+include `test -f ~/.local/state/theme/i3-colors.conf && echo ~/.local/state/theme/i3-colors.conf || echo ~/.config/i3/colors-default.conf`
 
 ##############
 # appearance #
 ##############
 
-font pango: JetBrainsMonoNerdFontMono 24
+font pango: JetBrainsMonoNerdFontMono 10
 
 workspace_layout default
 for_window [class="."] border pixel 3
 gaps inner 6
 gaps outer 3
 
-# class                 border    backgr    text    indicator child_border
-client.focused          $darkgray $darkgray $white  $aqua     $purple
-client.focused_inactive $darkgray $darkgray $fg     $purple   $darkgray
-client.unfocused        $darkgray $darkgray $gray   $purple   $darkgray
-client.urgent           $red      $red      $white  $red      $red
-client.background       $darkgray
+# window colors (client.*) live in themes/templates/i3-colors.conf
 
 # Use Mouse+$mod to drag floating windows
 floating_modifier $mod
@@ -75,6 +63,7 @@ bindsym F1           exec --no-startup-id $scripts/keyhint-2
 #####################
 
 bindsym $mod+Return  exec --no-startup-id kitty
+bindsym $mod+Shift+Return exec --no-startup-id kitty -e tmux
 bindsym $mod+c       exec --no-startup-id alacritty --title "floatterm"
 bindsym $mod+d       exec --no-startup-id kitty --title 'fzf-menu' -e sh -c 'i3-dmenu-desktop --dmenu=fzf'
 bindsym $mod+w       exec --no-startup-id /usr/bin/brave --force-device-scale-factor=2
@@ -82,6 +71,9 @@ bindsym $mod+y       exec --no-startup-id /usr/bin/zeditor --force-device-scale-
 bindsym $mod+n       exec /usr/bin/ranger
 bindsym $mod+m       exec env _JAVA_AWT_WM_NONREPARENTING=1 ~/matlab_latest/bin/matlab -desktop
 bindsym $mod+Shift+s exec ~/.config/i3/screenkey.sh
+# unicode picker: right Ctrl (remapped to F20 in autostart); aliases in ~/.config/i3/unicode-symbols.json
+bindsym F20          exec --no-startup-id $scripts/unicode-picker
+bindsym Shift+F20    exec --no-startup-id $scripts/unicode-picker --clip
 bindsym Print        exec --no-startup-id scrot ~/%Y-%m-%d-%T-screenshot.png && notify-send "Screenshot saved to ~/$(date +"%Y-%m-%d-%T")-screenshot.png"
 
 ######################################
@@ -129,8 +121,6 @@ bindsym $mod+a     focus parent
 bindsym $mod+space focus mode_toggle
 
 # move
-bindsym $mod+Shift+j     move position 2 ppt 2 ppt
-bindsym $mod+Shift+k     move position 52 ppt 2 ppt
 bindsym $mod+Shift+b     move up $window-move-amount
 bindsym $mod+Shift+o     move right $window-move-amount
 bindsym $mod+Shift+Left  move left
@@ -146,7 +136,7 @@ bindsym $mod+s layout stacking
 bindsym $mod+g layout tabbed
 bindsym $mod+e layout toggle split
 bindsym $mod+Shift+space floating toggle
-bindsym $mod+Shift+t exec --no-startup-id $scripts/toggletabs
+bindsym $mod+Shift+t exec --no-startup-id $scripts/togglegaps
 
 # scratchpad
 bindsym $mod+z       scratchpad show
@@ -168,8 +158,8 @@ mode "resize" {
 # keybindings: workspaces   #
 #############################
 
-bindsym $mod+Tab       workspace next
-bindsym $mod+Shift+Tab workspace prev
+bindsym $mod+Tab       exec --no-startup-id $scripts/tab-cycle next
+bindsym $mod+Shift+Tab exec --no-startup-id $scripts/tab-cycle prev
 bindsym $mod+Shift+n   exec --no-startup-id $scripts/empty_workspace
 
 # switch to workspace
@@ -265,12 +255,13 @@ for_window [class="qt5ct" instance="qt5ct"] floating enable
 for_window [class="Xsane" instance="xsane"] floating enable
 for_window [class="Pamac-manager"] floating enable
 for_window [class="feh"] floating enable
+for_window [class="floating-nmtui"] floating enable, resize set 60 ppt 70 ppt, move position center
 for_window [class="Alacritty"] floating enable
 for_window [class="urxvt"] border pixel 1
 
 # floating: plots & scientific apps
-for_window [class="Matplotlib"] floating enable
-for_window [class="matplotlib"] floating enable
+for_window [class="Matplotlib"] floating enable, resize set 80ppt 80ppt, move position center
+for_window [class="matplotlib"] floating enable, resize set 80ppt 80ppt, move position center
 for_window [class="octave-gui" title="^Figure"] floating enable
 for_window [class="MATLAB R2024b - academic use" title="Workspace"] floating enable
 for_window [class="MATLAB R2024b - academic use" title="Figure.*"] floating enable
@@ -279,45 +270,38 @@ for_window [class="fiji-Main"] floating enable
 
 # floating: sized & positioned
 for_window [title="fzf-menu"]  floating enable, resize set 30ppt 30ppt, move position center
+for_window [title="^unicode-picker$"] floating enable, resize set 25ppt 35ppt, move position center
 for_window [title="^sh$"]      floating enable, resize set 80ppt 80ppt, move position center
 for_window [title="floatterm"] floating enable, resize set 80ppt 80ppt, move position center, move scratchpad, scratchpad show
-# zathura goes to the scratchpad (right half of the screen), toggle with $mod+z
-for_window [class="Zathura"]   floating enable, resize set 46 ppt 92 ppt, move position 52 ppt 2 ppt, move scratchpad, scratchpad show
+# zathura tiles; further zathuras on the same workspace join a tabbed container with it.
+# $mod+Tab / $mod+Shift+Tab cycle the focused tab container, else the zathura tabs
+for_window [class="(?i)zathura"] mark --add _znew, exec --no-startup-id $scripts/zathura-stack
 
 #######
 # bar #
 #######
 
-bar {
-    font pango: JetBrainsMonoNerdFontMono 24
-    status_command i3blocks -c ~/.config/i3/i3blocks.conf
-    i3bar_command i3bar --transparency
-    position bottom
-    tray_padding 0
-    strip_workspace_numbers yes
-
-    colors {
-        background #00000000
-        statusline $fg
-        #                  border backgr text
-        focused_workspace  $blue  $blue  $darkgray
-        inactive_workspace $bg    $bg    $gray
-        active_workspace   $bg    $bg    $fg
-        urgent_workspace   $red   $red   $white
-    }
-}
+# bar { ... } lives in themes/templates/i3-colors.conf (it needs the theme colors)
 
 #############
 # autostart #
 #############
 
 exec --no-startup-id ~/.screenlayout/monitor.sh
-exec --no-startup-id feh --bg-scale /home/xaver/.wallpaper/mono.png
+# wallpaper of the active theme (~/.scripts/themectl), falls back to the dark one
+exec --no-startup-id sh -c 'feh --no-fehbg --bg-scale ~/.local/state/theme/wallpaper.png || feh --no-fehbg --bg-scale ~/.wallpaper/mono.png'
 exec_always --no-startup-id picom -b
+# right Ctrl -> F20 (unused) for the unicode picker; re-run by $mod+Shift+c after replugging a keyboard
+exec_always --no-startup-id xmodmap -e 'remove control = Control_R' -e 'keycode 105 = F20'
+# live GTK theme switching for themectl (only if xsettingsd is installed)
+exec --no-startup-id sh -c 'command -v xsettingsd >/dev/null && exec xsettingsd'
+# file dialogs (GTK3 + GTK4) show hidden files
+exec --no-startup-id sh -c 'gsettings set org.gtk.Settings.FileChooser show-hidden true; gsettings set org.gtk.gtk4.Settings.FileChooser show-hidden true'
+# auto-switch on HDMI plug/unplug (single instance, safe on reload)
+exec_always --no-startup-id ~/bin/hdmi -watch mirror
 exec --no-startup-id xset s 480 dpms 600 600 600
 exec --no-startup-id /usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1
 exec --no-startup-id dex --autostart --environment i3
 exec --no-startup-id /usr/bin/dunst
-exec --no-startup-id nm-applet
 exec --no-startup-id xhidecursor
 exec --no-startup-id sudo logid

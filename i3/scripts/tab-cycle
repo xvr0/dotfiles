@@ -1,0 +1,51 @@
+#!/bin/bash
+# Cycle tabs.  Usage: tab-cycle [next|prev]
+#  - focused window inside a tabbed/stacked container -> cycle that container
+#  - otherwise -> cycle the tabbed Zathura container on this workspace,
+#    keeping focus where it is
+
+dir=${1:-next}
+
+tree=$(i3-msg -t get_tree)
+ws=$(i3-msg -t get_workspaces | jq -r '.[] | select(.focused).name')
+
+# leaf window that would get focus inside a container
+leaf='def leaf: if (.nodes | length) > 0
+                then (.focus[0] as $f | .nodes[] | select(.id == $f) | leaf)
+                else .id end;'
+# one line: "<focused id> <id of tab on top> <tab>:<its leaf> ..."
+fmt='"\($focused) \(.focus[0]) \([.nodes[] | "\(.id):\(leaf)"] | join(" "))"'
+
+line=$(jq -r --arg ws "$ws" "$leaf"'
+    . as $r
+    | ([paths(type == "object" and .focused == true)] | first) as $p
+    | ($r | getpath($p) | .id) as $focused
+    # nearest tabbed/stacked ancestor of the focused window
+    | ([range(0; $p | length; 2) as $k | $r | getpath($p[0:$k])]
+       | map(select((.type == "con" or .type == "workspace")
+                    and (.layout == "tabbed" or .layout == "stacked")))
+       | last)
+      // ($r | .. | objects | select(.type == "workspace" and .name == $ws)
+          | [.. | objects | select(.layout == "tabbed" or .layout == "stacked")
+             | select(any(.nodes[]; (.window_properties.class? // "") | test("zathura"; "i")))]
+          | first)
+    | select(. != null) | '"$fmt" <<<"$tree")
+
+[[ -n $line ]] || exit 0
+read -r focused cur tabs <<<"$line"
+read -ra tabs <<<"$tabs"
+n=${#tabs[@]}
+(( n > 1 )) || exit 0
+
+idx=0
+for i in "${!tabs[@]}"; do [[ ${tabs[$i]%%:*} == "$cur" ]] && idx=$i; done
+if [[ $dir == prev ]]; then nxt=$(( (idx - 1 + n) % n )); else nxt=$(( (idx + 1) % n )); fi
+
+cmd="[con_id=${tabs[$nxt]#*:}] focus"
+# hand focus back unless it was inside the cycled container
+inside=0
+for t in "${tabs[@]}"; do
+    [[ $t == *":$focused" || ${t%%:*} == "$focused" ]] && inside=1
+done
+(( inside )) || cmd+="; [con_id=$focused] focus"
+i3-msg -q "$cmd"

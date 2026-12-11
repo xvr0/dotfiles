@@ -1,0 +1,48 @@
+#!/bin/bash
+# Unicode picker: fuzzy-find a symbol by its alias in a floating kitty/fzf
+# window, then type it into the window that was focused before.
+#   aliases: ~/.config/i3/unicode-symbols.json   {"alias": "symbol", ...}
+#   usage:   unicode-picker          type the symbol
+#            unicode-picker --clip   copy it to the clipboard instead
+
+map="${UNICODE_MAP:-$HOME/.config/i3/unicode-symbols.json}"
+mode=${1:-type}
+
+if ! err=$(jq empty "$map" 2>&1); then
+    notify-send -u critical "unicode-picker" "Bad alias file $map:\n$err"
+    exit 1
+fi
+
+win=$(xdotool getactivewindow 2>/dev/null)
+out=$(mktemp)
+trap 'rm -f "$out"' EXIT
+
+# lines "<symbol>\t<alias>"; fzf only matches against the alias
+kitty --title unicode-picker -o remember_window_size=no sh -c '
+    jq -r "to_entries[] | \"\(.value)\t\(.key)\"" "$1" |
+    fzf --delimiter="\t" --nth=2 --tiebreak=length,begin \
+        --layout=reverse --prompt="unicode> " --info=inline-right \
+        > "$2"' _ "$map" "$out"
+
+sym=$(cut -f1 "$out")
+[ -n "$sym" ] || exit 0   # Esc / nothing picked
+
+if [ "$mode" = "--clip" ]; then
+    printf '%s' "$sym" | xclip -selection clipboard
+    exit 0
+fi
+
+[ -n "$win" ] && xdotool windowactivate --sync "$win"
+sleep 0.05
+
+# `xdotool type` breaks on symbols the layout has on AltGr (de: ¬ -> 6, € -> e),
+# so each character goes onto an empty keycode, gets pressed, and the keycode
+# is cleared again.
+spare=$(xmodmap -pke | awk 'NF == 3 { kc = $2 } END { print kc }')
+for ((i = 0; i < ${#sym}; i++)); do
+    ks=$(printf 'U%04X' "'${sym:i:1}")
+    xmodmap -e "keycode $spare = $ks $ks"
+    xdotool key --clearmodifiers "$spare"
+    sleep 0.05   # let the app read the key before the next remap
+done
+xmodmap -e "keycode $spare ="

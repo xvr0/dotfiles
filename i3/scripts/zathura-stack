@@ -1,0 +1,33 @@
+#!/bin/bash
+# Called by the for_window rule for Zathura (the new window carries mark _znew).
+# If another Zathura is already tiled on the same workspace, move the new one
+# into a stacked container with it instead of opening a new column.
+
+tree=$(i3-msg -t get_tree)
+
+new=$(jq '.. | objects | select((.marks? // []) | index("_znew")) | .id' <<<"$tree" | head -n1)
+[[ -n $new ]] || exit 0
+i3-msg -q "[con_id=$new] unmark _znew"
+
+# workspace holding the new window
+ws=$(jq --argjson new "$new" '
+    .. | objects | select(.type == "workspace")
+    | select(any(.nodes[]?, .floating_nodes[]? | .. | objects; .id? == $new))' <<<"$tree")
+
+# tiled Zathura windows there, other than the new one
+zat='select(((.window_properties.class? // "") | test("zathura"; "i")) and .id != $new)'
+
+# prefer the last one of an existing stacked/tabbed container (new goes at the end)
+target=$(jq --argjson new "$new" "
+    [.nodes[] | .. | objects
+     | select(.layout == \"stacked\" or .layout == \"tabbed\")
+     | .nodes[] | $zat | .id] | last // empty" <<<"$ws")
+
+if [[ -z $target ]]; then
+    target=$(jq --argjson new "$new" "[.nodes[] | .. | objects | $zat | .id] | first // empty" <<<"$ws")
+    [[ -n $target ]] || exit 0
+    # wrap the existing Zathura in its own tabbed container
+    i3-msg -q "[con_id=$target] split v, layout tabbed"
+fi
+
+i3-msg -q "[con_id=$target] mark --add _ztarget; [con_id=$new] move window to mark _ztarget, focus; [con_id=$target] unmark _ztarget"

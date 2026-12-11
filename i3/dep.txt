@@ -4,3 +4,4 @@ rofi(dmenu, statusbarmenu)
 dunst(notifications)
 
 others (arch utils)
+xdotool, xclip, jq, fzf (unicode-picker)

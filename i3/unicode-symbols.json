@@ -1,0 +1,29 @@
+{
+  "alpha": "α", "beta": "β", "gamma": "γ", "delta": "δ", "epsilon": "ε",
+  "zeta": "ζ", "eta": "η", "theta": "θ", "iota": "ι", "kappa": "κ",
+  "lambda": "λ", "mu": "μ", "nu": "ν", "xi": "ξ", "omicron": "ο",
+  "pi": "π", "rho": "ρ", "sigma": "σ", "tau": "τ", "upsilon": "υ",
+  "phi": "φ", "varphi": "ϕ", "chi": "χ", "psi": "ψ", "omega": "ω",
+  "Gamma": "Γ", "Delta": "Δ", "Theta": "Θ", "Lambda": "Λ", "Xi": "Ξ",
+  "Pi": "Π", "Sigma": "Σ", "Phi": "Φ", "Psi": "Ψ", "Omega": "Ω",
+
+  "not": "¬", "and": "∧", "or": "∨", "xor": "⊕", "implies": "⇒",
+  "iff": "⇔", "forall": "∀", "exists": "∃", "nexists": "∄",
+  "true": "⊤", "false": "⊥", "therefore": "∴", "because": "∵",
+
+  "in": "∈", "notin": "∉", "subset": "⊂", "subseteq": "⊆", "supset": "⊃",
+  "supseteq": "⊇", "union": "∪", "intersect": "∩", "emptyset": "∅",
+  "naturals": "ℕ", "integers": "ℤ", "rationals": "ℚ", "reals": "ℝ", "complex": "ℂ",
+
+  "neq": "≠", "leq": "≤", "geq": "≥", "approx": "≈", "equiv": "≡",
+  "propto": "∝", "pm": "±", "mp": "∓", "times": "×", "div": "÷",
+  "cdot": "·", "infinity": "∞", "sqrt": "√", "partial": "∂", "nabla": "∇",
+  "integral": "∫", "oint": "∮", "sum": "∑", "prod": "∏", "degree": "°",
+  "hbar": "ℏ", "ohm": "Ω", "angstrom": "Å", "permille": "‰",
+
+  "rarrow": "→", "larrow": "←", "uarrow": "↑", "darrow": "↓", "lrarrow": "↔",
+  "Rarrow": "⇒", "Larrow": "⇐", "mapsto": "↦",
+
+  "check": "✓", "cross": "✗", "bullet": "•", "ellipsis": "…", "emdash": "—",
+  "endash": "–", "section": "§", "copyright": "©", "euro": "€", "star": "★"
+}
