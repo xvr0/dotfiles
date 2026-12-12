@@ -4,7 +4,6 @@ local runner = require "tmux_runner"
 -------------------------------
 -- GENERAL
 -------------------------------
-map("n", "<leader><leader>", "<cmd>w<CR>")
 map("n", "<C-s>", "<cmd>w<CR>")
 -- map("n", "zz", "ZZ")
 map("n", "<leader>nh", "<cmd>noh<CR>")
@@ -28,6 +27,8 @@ map("n", "<C-Tab>", "<cmd>bprev<CR>")
 map("n", "<leader>ff", function() require("telescope.builtin").find_files() end, { desc = "Telescope find files" })
 map("n", "<leader>fg", function() require("telescope.builtin").live_grep() end, { desc = "Telescope live grep" })
 map("n", "<leader>fb", function() require("telescope.builtin").buffers() end, { desc = "Telescope buffers" })
+map({ "n", "x" }, "<leader><leader>", function() require("keyhelp").open() end, { desc = "Search keybinds" })
+map("i", "<C-t>", function() require("insert_path").pick() end, { desc = "Insert path of a file/folder" })
 
 -------------------------------
 -- DIAGNOSTICS (LSP maps live in plugins/configs/lspconfig.lua)
@@ -58,6 +59,14 @@ map("n", "<leader>M", function() runner.make(true) end, { desc = "Run make <targ
 map("n", "<leader>z", runner.custom, { desc = "Run a shell command in tmux" })
 map("n", "<leader>y", runner.repeat_last, { desc = "Repeat last tmux command", silent = true })
 map("n", "<leader>rr", runner.send_cell, { desc = "Evaluate cell in tmux REPL", silent = true })
+
+-------------------------------
+-- CLAUDE (session in another tmux window)
+-------------------------------
+map({ "n", "x" }, "<leader>aa", function() require("claude_send").ask "code" end, { desc = "Ask Claude about line/selection" })
+map("n", "<leader>af", function() require("claude_send").ask "file" end, { desc = "Ask Claude about current file" })
+map({ "n", "x" }, "<leader>ae", function() require("claude_send").ask "diagnostics" end, { desc = "Ask Claude about errors/warnings" })
+map("n", "<leader>ag", function() require("claude_send").ask "none" end, { desc = "Ask Claude (general, no context)" })
 
 -------------------------------
 -- MISC

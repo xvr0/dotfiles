@@ -74,6 +74,11 @@ bindsym $mod+Shift+s exec ~/.config/i3/screenkey.sh
 # unicode picker: right Ctrl (remapped to F20 in autostart); aliases in ~/.config/i3/unicode-symbols.json
 bindsym F20          exec --no-startup-id $scripts/unicode-picker
 bindsym Shift+F20    exec --no-startup-id $scripts/unicode-picker --clip
+# path picker (u: file, x: folder): paste absolute path, +Shift only the name; searched folders in ~/.config/i3/path-picker.conf
+bindsym $mod+u       exec --no-startup-id $scripts/path-picker file
+bindsym $mod+Shift+u exec --no-startup-id $scripts/path-picker file --name
+bindsym $mod+x       exec --no-startup-id $scripts/path-picker dir
+bindsym $mod+Shift+x exec --no-startup-id $scripts/path-picker dir --name
 bindsym Print        exec --no-startup-id scrot ~/%Y-%m-%d-%T-screenshot.png && notify-send "Screenshot saved to ~/$(date +"%Y-%m-%d-%T")-screenshot.png"
 
 ######################################
@@ -271,6 +276,7 @@ for_window [class="fiji-Main"] floating enable
 # floating: sized & positioned
 for_window [title="fzf-menu"]  floating enable, resize set 30ppt 30ppt, move position center
 for_window [title="^unicode-picker$"] floating enable, resize set 25ppt 35ppt, move position center
+for_window [title="^path-picker$"] floating enable, resize set 50ppt 50ppt, move position center
 for_window [title="^sh$"]      floating enable, resize set 80ppt 80ppt, move position center
 for_window [title="floatterm"] floating enable, resize set 80ppt 80ppt, move position center, move scratchpad, scratchpad show
 # zathura tiles; further zathuras on the same workspace join a tabbed container with it.

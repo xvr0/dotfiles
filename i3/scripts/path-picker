@@ -1,0 +1,74 @@
+#!/bin/bash
+# Path picker: fuzzy-find a file or folder in a floating kitty/fzf
+# window, then paste its path into the window that was focused before.
+#   folders:  ~/.config/i3/path-picker.conf   (what to search, what to hide)
+#   usage:    path-picker file|dir          paste the absolute path
+#             path-picker file|dir --name   paste only the file/folder name
+#   keys:     Enter       paste as is
+#             Alt+Enter   paste shell-quoted (spaces etc.)
+
+conf="${PATH_PICKER_CONF:-$HOME/.config/i3/path-picker.conf}"
+kind=$1
+mode=$2
+case $kind in file|dir) ;; *) echo "usage: path-picker file|dir [--name]" >&2; exit 1 ;; esac
+
+# paths relative to ~; symlinks are sorted by what they point to
+list() {
+    cd ~ || exit 1
+    local line roots=() ignore
+    ignore=$(mktemp)
+    while IFS= read -r line; do
+        case $line in
+            ''|'#'*) ;;
+            '!'*) printf '%s\n' "${line#!}" >> "$ignore" ;;
+            *) line=${line%/}
+               if [ -d "$line" ]; then
+                   roots+=("$line")
+                   [ "$kind" = dir ] && printf '%s\n' "$line"
+               elif [ -f "$line" ] && [ "$kind" = file ]; then
+                   printf '%s\n' "$line"
+               fi ;;
+        esac
+    done < "$conf"
+    if [ ${#roots[@]} -gt 0 ]; then   # without roots fd would search all of ~
+        local fd=(fd --hidden --no-ignore-vcs --color=never --ignore-file "$ignore")
+        "${fd[@]}" --type "$kind" . "${roots[@]}"
+        "${fd[@]}" --type symlink . "${roots[@]}" | while IFS= read -r p; do
+            if [ "$kind" = dir ]; then [ -d "$p" ]; else [ -f "$p" ]; fi && printf '%s\n' "$p"
+        done
+    fi
+    rm -f "$ignore"
+}
+
+# internal: list only / runs inside the kitty window
+if [ "$mode" = "--list" ]; then list; exit; fi
+if [ "$mode" = "--pick" ]; then
+    list | fzf --scheme=path --expect=alt-enter --layout=reverse \
+               --prompt="$kind> " --info=inline-right > "$3"
+    exit
+fi
+
+win=$(xdotool getactivewindow 2>/dev/null)
+out=$(mktemp)
+trap 'rm -f "$out"' EXIT
+
+kitty --title path-picker -o remember_window_size=no "$(realpath "$0")" "$kind" --pick "$out"
+
+{ IFS= read -r key; IFS= read -r path; } < "$out"
+[ -n "$path" ] || exit 0   # Esc / nothing picked
+
+path=$HOME/${path%/}
+[ "$mode" = "--name" ] && path=${path##*/}
+[ "$key" = "alt-enter" ] && printf -v path '%q' "$path"
+
+# Shift+Insert pastes the primary selection in terminals and the clipboard
+# in GUI apps, so the clipboard is only overwritten for the latter.
+printf '%s' "$path" | xclip -selection primary
+case $(xdotool getwindowclassname "$win" 2>/dev/null) in
+    kitty|Alacritty) ;;
+    *) printf '%s' "$path" | xclip -selection clipboard ;;
+esac
+
+[ -n "$win" ] && xdotool windowactivate --sync "$win"
+sleep 0.05
+xdotool key --clearmodifiers shift+Insert

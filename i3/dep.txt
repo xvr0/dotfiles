@@ -5,3 +5,4 @@ dunst(notifications)
 
 others (arch utils)
 xdotool, xclip, jq, fzf (unicode-picker)
+xdotool, xclip, fd, fzf (path-picker)
