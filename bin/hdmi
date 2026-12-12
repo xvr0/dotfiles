@@ -1,0 +1,274 @@
+#!/usr/bin/env bash
+# hdmi — external display helper for X11 / i3
+#
+#   hdmi -mirror            same picture on both (laptop picture stretched to external)
+#   hdmi -second [right]    extend desktop; external is right|left|above|below of laptop
+#   hdmi -only              external only, laptop panel off
+#   hdmi -off               laptop only, every other output off (use after unplugging)
+#   hdmi -status            show what is connected / active
+#   hdmi -cycle             mirror -> second -> only -> off -> ... (handy as a keybind)
+#   hdmi                    no mode: mirror if something is plugged in, else off
+#   hdmi -watch [mode]      stay running: on plug-in apply mode (default mirror),
+#                           on unplug go back to laptop only. Start it from i3.
+#
+# Options (combine with any mode):
+#   -o, --output NAME       external output to use (default: first connected non-laptop)
+#   -r, --res WxH           force external resolution (e.g. 1280x720 for a picky beamer)
+#   -s, --scale F           second mode: render external at F x size (e.g. 2 for HiDPI-sized UI)
+#   -a, --audio             also route sound to HDMI (switched back on -off)
+#   -n, --dry-run           print the xrandr command instead of running it
+#   -q, --quiet             no desktop notification
+#
+# Every mode builds ONE xrandr call that sets all outputs at once and resets leftover
+# scaling/transforms, so switching between modes in any order is safe.
+
+set -euo pipefail
+
+PROG=${0##*/}
+STATE_FILE="${XDG_RUNTIME_DIR:-/tmp}/hdmi-mode"
+
+MODE="" WATCH_MODE=mirror POS="right" EXT_OPT="" RES="" SCALE="" AUDIO=0 DRY=0 QUIET=0
+
+die()  { echo "$PROG: $*" >&2; notify "Display error" "$*"; exit 1; }
+info() { echo "$PROG: $*"; }
+notify() { (( QUIET )) || ! command -v notify-send >/dev/null || notify-send -a "$PROG" -t 3000 "$1" "${2:-}" || true; }
+usage() { sed -n '2,/^$/{s/^# \{0,1\}//;p}' "$0"; exit "${1:-0}"; }
+
+# ---------- argument parsing (accepts -mirror, --mirror and mirror) ----------
+while (( $# )); do
+    case "$1" in
+        -m|-mirror|--mirror|mirror)        MODE=mirror ;;
+        -e|-second|--second|second|-extend|--extend|extend)
+            MODE=second
+            if [[ ${2:-} =~ ^(left|right|above|below)$ ]]; then POS=$2; shift; fi ;;
+        -only|--only|only)                 MODE=only ;;
+        -off|--off|off|-laptop|--laptop|laptop) MODE=off ;;
+        -status|--status|status)           MODE=status ;;
+        -cycle|--cycle|cycle)              MODE=cycle ;;
+        -watch|--watch|watch)
+            MODE=watch
+            if [[ ${2:-} =~ ^-*(mirror|second|only)$ ]]; then WATCH_MODE=${BASH_REMATCH[1]}; shift; fi ;;
+        -left|--left|-right|--right|-above|--above|-below|--below)
+            MODE=${MODE:-second}; POS=${1##*-} ;;
+        -o|--output)  EXT_OPT=${2:?missing output name}; shift ;;
+        -r|--res)     RES=${2:?missing resolution}; shift ;;
+        -s|--scale)   SCALE=${2:?missing scale}; shift ;;
+        -a|--audio)   AUDIO=1 ;;
+        -n|--dry-run) DRY=1 ;;
+        -q|--quiet)   QUIET=1 ;;
+        -h|--help|help) usage ;;
+        *) echo "$PROG: unknown argument '$1'" >&2; usage 1 ;;
+    esac
+    shift
+done
+
+command -v xrandr >/dev/null || die "xrandr not found"
+[[ -n ${DISPLAY:-} ]] || die "DISPLAY not set (run inside your X session)"
+
+# ---------- hotplug watcher ----------
+if [[ $MODE == watch ]]; then
+    command -v udevadm >/dev/null || die "udevadm not found"
+    # one watcher per X display
+    exec 9>"${XDG_RUNTIME_DIR:-/tmp}/hdmi-watch${DISPLAY//[:.]/_}.lock"
+    flock -n 9 || { info "watcher already running"; exit 0; }
+
+    # connected external connectors, straight from the kernel (no xrandr probing)
+    ext_state() {
+        local f
+        for f in /sys/class/drm/card*-*/status; do
+            [[ $f == *-eDP-* || $f == *-LVDS-* || $f == *-DSI-* || $f == *-Writeback-* ]] && continue
+            [[ $(<"$f") == connected ]] && echo "${f%/status}"
+        done 2>/dev/null | sort | tr '\n' ' '
+    }
+    react() {
+        local now
+        sleep 1.5                 # let link training / EDID settle, swallow event bursts
+        now=$(ext_state)
+        [[ $now == "$prev" ]] && return
+        if [[ -n $now ]]; then
+            info "display plugged in → $WATCH_MODE"
+            "$0" "-$WATCH_MODE" "${qflag[@]}" || true
+        else
+            info "display unplugged → laptop only"
+            "$0" -off "${qflag[@]}" || true
+        fi
+        prev=$now
+    }
+
+    qflag=(); (( QUIET )) && qflag=(-q)
+    prev=""
+    react                         # at login: apply mode if a screen is already plugged in
+    info "watching for display hotplug (mode: $WATCH_MODE)"
+    udevadm monitor --kernel --subsystem-match=drm 2>/dev/null |
+    while read -r line; do
+        [[ $line == *change* ]] || continue
+        # drain the rest of this burst before reacting
+        while read -r -t 0.3 _; do :; done
+        react
+    done
+    exit 0
+fi
+
+# ---------- query ----------
+XR=$(xrandr --query)
+
+all_outputs()       { awk '/ (dis)?connected/{print $1}' <<<"$XR"; }
+connected_outputs() { awk '/ connected/{print $1}' <<<"$XR"; }
+is_active()         { grep -Eq "^$1 (dis)?connected( primary)? [0-9]+x[0-9]+\+" <<<"$XR"; }
+
+# mode lines of one output
+modes_of() { awk -v o="$1" '$1==o{f=1;next} f&&/^[^ \t]/{exit} f{print}' <<<"$XR"; }
+preferred_mode() {
+    local m
+    m=$(modes_of "$1" | awk '/\+/{print $1; exit}')
+    [[ -n $m ]] || m=$(modes_of "$1" | awk 'NR==1{print $1}')
+    echo "$m"
+}
+current_mode() { modes_of "$1" | awk '/\*/{print $1; exit}'; }
+has_mode()     { modes_of "$1" | awk '{print $1}' | grep -qx "$2"; }
+
+INTERNAL=$(connected_outputs | grep -E '^(eDP|LVDS|DSI)' | head -n1 || true)
+[[ -n $INTERNAL ]] || INTERNAL=$(awk '/ connected primary/{print $1; exit}' <<<"$XR")
+[[ -n $INTERNAL ]] || die "could not find the laptop panel"
+
+if [[ -n $EXT_OPT ]]; then
+    connected_outputs | grep -qx "$EXT_OPT" || die "output '$EXT_OPT' is not connected"
+    EXTERNAL=$EXT_OPT
+else
+    EXTERNAL=$(connected_outputs | grep -vx "$INTERNAL" | head -n1 || true)
+fi
+
+# ---------- status ----------
+if [[ $MODE == status ]]; then
+    echo "laptop:   $INTERNAL  ($(is_active "$INTERNAL" && echo "on, $(current_mode "$INTERNAL")" || echo off))"
+    if [[ -n $EXTERNAL ]]; then
+        echo "external: $EXTERNAL  ($(is_active "$EXTERNAL" && echo "on, $(current_mode "$EXTERNAL")" || echo off), preferred $(preferred_mode "$EXTERNAL"))"
+    else
+        echo "external: none connected"
+    fi
+    for o in $(all_outputs); do
+        [[ $o == "$INTERNAL" || $o == "$EXTERNAL" ]] && continue
+        is_active "$o" && echo "stale:    $o is still active (run '$PROG -off' to clean up)"
+    done
+    [[ -f $STATE_FILE ]] && echo "last mode: $(<"$STATE_FILE")"
+    exit 0
+fi
+
+# ---------- choose mode ----------
+if [[ $MODE == cycle ]]; then
+    last=$(cat "$STATE_FILE" 2>/dev/null || echo off)
+    case $last in mirror) MODE=second ;; second) MODE=only ;; only) MODE=off ;; *) MODE=mirror ;; esac
+fi
+[[ -n $MODE ]] || { [[ -n $EXTERNAL ]] && MODE=mirror || MODE=off; }
+
+if [[ $MODE != off && -z $EXTERNAL ]]; then
+    die "no external display connected (cable in? try '$PROG -status')"
+fi
+
+# ---------- build one xrandr command ----------
+args=()
+off_others() {   # turn off every output we are not using (also stale, unplugged ones)
+    local o
+    for o in $(all_outputs); do
+        [[ $o == "$INTERNAL" || $o == "${1:-}" ]] && continue
+        args+=(--output "$o" --off)
+    done
+}
+
+ext_mode() {
+    local m=${RES:-$(preferred_mode "$EXTERNAL")}
+    [[ -n $RES ]] && ! has_mode "$EXTERNAL" "$RES" &&
+        die "$EXTERNAL does not offer $RES (available: $(modes_of "$EXTERNAL" | awk '{print $1}' | sort -u | tr '\n' ' '))"
+    echo "$m"
+}
+
+INT_MODE=$(preferred_mode "$INTERNAL")
+INT_ARGS=(--output "$INTERNAL" --primary --mode "$INT_MODE" --pos 0x0 --rotate normal --transform none)
+
+case $MODE in
+    off)
+        args=("${INT_ARGS[@]}")
+        off_others
+        DESC="Laptop only ($INTERNAL)"
+        ;;
+    mirror)
+        EM=$(ext_mode)
+        # External runs at its native mode; laptop framebuffer is scaled onto it.
+        args=("${INT_ARGS[@]}"
+              --output "$EXTERNAL" --mode "$EM" --rotate normal --scale-from "$INT_MODE" --same-as "$INTERNAL")
+        off_others "$EXTERNAL"
+        DESC="Mirror: $INTERNAL ($INT_MODE) → $EXTERNAL ($EM)"
+        ;;
+    second)
+        EM=$(ext_mode)
+        case $POS in
+            right) rel=--right-of ;; left) rel=--left-of ;;
+            above) rel=--above ;;    below) rel=--below ;;
+        esac
+        ext_args=(--output "$EXTERNAL" --mode "$EM" --rotate normal "$rel" "$INTERNAL")
+        if [[ -n $SCALE ]]; then
+            [[ $SCALE =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "bad scale '$SCALE'"
+            ext_args+=(--scale "${SCALE}x${SCALE}")
+        else
+            ext_args+=(--transform none)
+        fi
+        args=("${INT_ARGS[@]}" "${ext_args[@]}")
+        off_others "$EXTERNAL"
+        DESC="Extend: $EXTERNAL ($EM${SCALE:+, ×$SCALE}) $POS of laptop"
+        ;;
+    only)
+        EM=$(ext_mode)
+        args=(--output "$EXTERNAL" --primary --mode "$EM" --pos 0x0 --rotate normal --transform none
+              --output "$INTERNAL" --off)
+        off_others "$EXTERNAL"
+        # off_others skips INTERNAL; it's already handled above
+        DESC="External only: $EXTERNAL ($EM)"
+        ;;
+esac
+
+if (( DRY )); then
+    printf 'xrandr'; printf ' %q' "${args[@]}"; echo
+    exit 0
+fi
+
+info "$DESC"
+if ! xrandr "${args[@]}"; then
+    # Some drivers need a moment after hotplug: retry once.
+    sleep 1
+    xrandr "${args[@]}" || die "xrandr failed for mode '$MODE'"
+fi
+echo "$MODE" >"$STATE_FILE"
+
+# ---------- audio (optional) ----------
+hdmi_audio_on() {
+    command -v pactl >/dev/null || { info "pactl missing, skipping audio"; return; }
+    local card profile sink
+    # wait briefly: the HDMI ELD (availability) shows up a moment after the mode is set
+    for _ in 1 2 3 4 5; do
+        read -r card profile < <(pactl list cards | awk '
+            /^\tName:/ {card=$2}
+            /^\t\toutput:hdmi-stereo[^ ]*: / && /available: yes/ {sub(":$","",$1); print card, $1; exit}') || true
+        [[ -n ${profile:-} ]] && break
+        sleep 0.5
+    done
+    if [[ -z ${profile:-} ]]; then info "no HDMI audio available on this display"; return; fi
+    pactl set-card-profile "$card" "$profile"
+    sleep 0.3
+    sink=$(pactl list short sinks | awk 'tolower($2) ~ /hdmi/ {print $2; exit}')
+    [[ -n $sink ]] && pactl set-default-sink "$sink" && info "audio → $sink"
+}
+hdmi_audio_off() {
+    command -v pactl >/dev/null || return 0
+    local sink
+    pactl get-default-sink | grep -qi hdmi || return 0
+    sink=$(pactl list short sinks | awk 'tolower($2) !~ /hdmi|aloop|loopback/ {print $2; exit}')
+    [[ -n $sink ]] && pactl set-default-sink "$sink" && info "audio → $sink"
+}
+if [[ $MODE == off ]]; then hdmi_audio_off
+elif (( AUDIO )); then hdmi_audio_on
+fi
+
+# ---------- tidy up the desktop ----------
+[[ -x $HOME/.fehbg ]] && "$HOME/.fehbg" >/dev/null 2>&1 &   # redraw wallpaper for the new layout
+
+notify "Display" "$DESC"

@@ -2,6 +2,7 @@
 #simple Shellscript for i3blocks on Pinebook pro
 #05012020 geri123@gmx.net Gerhard S.
 #battery-symbols: on Manjaro you need the awesome-terminal-fonts package installed!
+[ -r /sys/class/power_supply/BAT0/capacity ] || exit 0   # no battery (desktop): hide the block
 PERCENT=$(cat /sys/class/power_supply/BAT0/capacity)
 STATUS=$(cat /sys/class/power_supply/BAT0/status)
 case $((

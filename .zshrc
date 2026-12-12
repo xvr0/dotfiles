@@ -35,7 +35,6 @@ path=(
   $ELITBOARDDIR
   $HOME/intelFPGA/20.1/modelsim_ase/bin
   $HOME/intelFPGA_lite/20.1/quartus/bin
-  $HOME/LEL/plecs
 )
 
 # >>> juliaup initialize >>>

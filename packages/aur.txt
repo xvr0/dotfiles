@@ -1,0 +1,18 @@
+# explicitly installed on the laptop, after the cleanup of 2026-12-12: AUR
+brave-bin
+droidcam
+fstl
+fswebcam
+ghdl
+grabc
+h5utils
+kanagawa-gtk-theme-git
+matlab-mpm
+neovim-git
+neovim-remote
+openvaf-reloaded
+paru
+surfer-waveform-git-bin
+xdg-desktop-portal-termfilechooser-hunkyburrito-git
+xhidecursor
+zoom

@@ -1,8 +1,8 @@
 #!/bin/bash
 
 # Define absolute paths
-RF_SHADER="/home/xaver/.config/picom/shaders/rf.glsl"
-DIM_SHADER="/home/xaver/.config/picom/shaders/dim.glsl"
+RF_SHADER="$HOME/.config/picom/shaders/rf.glsl"
+DIM_SHADER="$HOME/.config/picom/shaders/dim.glsl"
 
 # State 1: Is the INVERT shader currently running?
 if pgrep -f "rf.glsl" > /dev/null; then

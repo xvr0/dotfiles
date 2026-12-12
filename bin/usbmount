@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# usbmount - mount a USB stick to ~/usb (or unmount it)
+#
+#   usbmount                 auto-detect USB partition and mount it
+#   usbmount -d sda1         mount a specific device
+#   usbmount -u              unmount ~/usb
+#   usbmount -l              list USB partitions
+#   usbmount --install-auto  install udev rule + systemd unit for automount on plug-in
+#   usbmount --remove-auto   remove the automount again
+
+set -euo pipefail
+
+# --- who are we mounting for? -------------------------------------------------
+# Normally you. When started by the systemd unit (as root), USBMOUNT_USER says whose ~/usb.
+TARGET_USER="${USBMOUNT_USER:-${SUDO_USER:-$(id -un)}}"
+TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)"
+MNT="${USBMOUNT_DIR:-$TARGET_HOME/usb}"
+SELF="$(readlink -f "$0")"
+
+if [[ $EUID -eq 0 ]]; then SUDO=(); else SUDO=(sudo); fi
+
+die()  { echo "usbmount: $*" >&2; notify "$*"; exit 1; }
+info() { echo "usbmount: $*"; notify "$*"; }
+
+# Desktop notification (only useful when run from udev/systemd as root)
+notify() {
+    [[ $EUID -eq 0 && -n "${USBMOUNT_USER:-}" ]] || return 0
+    local uid; uid="$(id -u "$TARGET_USER")"
+    [[ -S /run/user/$uid/bus ]] || return 0
+    runuser -u "$TARGET_USER" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" \
+        notify-send -a usbmount "USB" "$1" 2>/dev/null || true
+}
+
+usage() { sed -n '2,10s/^# \{0,1\}//p' "$SELF"; exit "${1:-0}"; }
+
+# List partitions (with a filesystem) that sit on a USB disk. Output: NAME FSTYPE SIZE LABEL
+list_usb() {
+    local disk name
+    for disk in $(lsblk -dnro NAME,TRAN | awk '$2=="usb"{print $1}'); do
+        for name in $(lsblk -nro NAME "/dev/$disk"); do
+            [[ -n $(lsblk -dno FSTYPE "/dev/$name") ]] || continue
+            lsblk -dnro NAME,FSTYPE,SIZE,LABEL "/dev/$name"
+        done
+    done
+}
+
+do_mount() {
+    local dev="$1"
+    [[ $dev == /dev/* ]] || dev="/dev/$dev"
+    [[ -b $dev ]] || die "$dev is not a block device"
+
+    if mountpoint -q "$MNT"; then
+        die "$MNT is already in use ($(findmnt -no SOURCE "$MNT")) - run 'usbmount -u' first"
+    fi
+    local cur; cur="$(findmnt -no TARGET "$dev" || true)"
+    [[ -z $cur ]] || die "$dev is already mounted on $cur"
+
+    mkdir -p "$MNT"
+    [[ $EUID -eq 0 ]] && chown "$TARGET_USER:" "$MNT"
+
+    local fstype opts=""
+    fstype="$(lsblk -no FSTYPE "$dev")"
+    local uid gid; uid="$(id -u "$TARGET_USER")"; gid="$(id -g "$TARGET_USER")"
+    case "$fstype" in
+        vfat|exfat|ntfs|ntfs3) opts="uid=$uid,gid=$gid,umask=022" ;;  # make files yours
+        "") die "$dev has no filesystem" ;;
+    esac
+
+    "${SUDO[@]}" mount ${opts:+-o "$opts"} "$dev" "$MNT"
+    info "mounted $dev ($fstype) on $MNT"
+}
+
+do_umount() {
+    mountpoint -q "$MNT" || die "nothing mounted on $MNT"
+    sync
+    "${SUDO[@]}" umount "$MNT"
+    info "unmounted $MNT - safe to remove"
+}
+
+install_auto() {
+    local rule=/etc/udev/rules.d/99-usbmount.rules
+    local unit=/etc/systemd/system/usbmount@.service
+    echo "Installing $rule and $unit (needs sudo)..."
+    "${SUDO[@]}" tee "$rule" >/dev/null <<EOF
+# Automount USB partitions to ~$TARGET_USER/usb via usbmount
+ACTION=="add", SUBSYSTEM=="block", ENV{DEVTYPE}=="partition", ENV{ID_BUS}=="usb", ENV{ID_FS_USAGE}=="filesystem", TAG+="systemd", ENV{SYSTEMD_WANTS}+="usbmount@%k.service"
+EOF
+    "${SUDO[@]}" tee "$unit" >/dev/null <<EOF
+[Unit]
+Description=Automount USB partition %I to ~$TARGET_USER/usb
+BindsTo=dev-%i.device
+After=dev-%i.device
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=USBMOUNT_USER=$TARGET_USER
+ExecStart=$SELF -d %I
+ExecStop=-/bin/sh -c 'mountpoint -q $MNT && umount -l $MNT || true'
+EOF
+    "${SUDO[@]}" systemctl daemon-reload
+    "${SUDO[@]}" udevadm control --reload-rules
+    echo "Done. Plug in a stick and it will be mounted on $MNT."
+    echo "Logs: journalctl -u 'usbmount@*'"
+}
+
+remove_auto() {
+    "${SUDO[@]}" rm -f /etc/udev/rules.d/99-usbmount.rules /etc/systemd/system/usbmount@.service
+    "${SUDO[@]}" systemctl daemon-reload
+    "${SUDO[@]}" udevadm control --reload-rules
+    echo "Automount removed."
+}
+
+# --- argument parsing ---------------------------------------------------------
+DEV=""
+case "${1:-}" in
+    -h|--help)      usage ;;
+    -u|--umount)    do_umount; exit ;;
+    -l|--list)      list_usb | column -t; exit ;;
+    --install-auto) install_auto; exit ;;
+    --remove-auto)  remove_auto; exit ;;
+    -d|--device)    DEV="${2:-}"; [[ -n $DEV ]] || usage 1 ;;
+    "")             ;;
+    *)              usage 1 ;;
+esac
+
+if [[ -z $DEV ]]; then
+    mapfile -t parts < <(list_usb)
+    case ${#parts[@]} in
+        0) die "no USB partition found" ;;
+        1) DEV="${parts[0]%% *}" ;;
+        *) echo "Several USB partitions found:"
+           select p in "${parts[@]}"; do [[ -n ${p:-} ]] && DEV="${p%% *}" && break; done ;;
+    esac
+fi
+
+do_mount "$DEV"

@@ -1,8 +1,12 @@
 # dotfiles
 
-Personal configs for i3, Neovim, tmux, zsh, kitty, dunst, zathura and yazi.
-They are symlinked into place, e.g. `~/.config/nvim -> ~/dotfiles/nvim`,
-`~/.config/i3 -> ~/dotfiles/i3`, `~/.tmux.conf`, `~/.zshrc`.
+Personal configs for i3, picom, Neovim, tmux, zsh, kitty, dunst, zathura and yazi,
+plus small scripts (`bin/`, `.scripts/`).
+
+- `./link.sh` symlinks everything into place (`--check` only reports)
+- **[SETUP.md](SETUP.md)**: setting up or syncing another machine, dependencies,
+  differences between laptop and PC
+- `seed/`: files copied once instead of linked; `system/`: copies of files from `/etc`
 
 # Changelog
 
@@ -115,12 +119,4 @@ restoring the old `mappings.lua` / `plugins/init.lua`.
 
 ### Machine-specific things to check on a new computer
 
-- absolute `/home/xaver/...` paths (i3 wallpaper, zsh juliaup/conda blocks)
-- `~/matlab_latest`, texlive `2024`, intelFPGA, PLECS, `~/nes/...`, `/opt/riscv...`
-- `~/.screenlayout/monitor.sh`, `/usr/local/bin/switch-audio-port`,
-  `sudo logid` (needs a sudoers rule)
-- HiDPI settings: font size 24, `--force-device-scale-factor=2`, dpi-toggle script
-- `.zshrc` replaces PATH rather than extending it, so anything `/etc/profile`
-  adds is dropped
-- oh-my-zsh + `zsh-autosuggestions` + `zsh-syntax-highlighting`, and tpm for
-  tmux (`~/.tmux/plugins/tpm`) need to be installed separately
+Moved to [SETUP.md](SETUP.md).

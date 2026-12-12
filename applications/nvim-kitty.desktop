@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=Neovim-Kitty
+GenericName=Text Editor
+Comment=Edit text files in Neovim via Kitty
+Exec=kitty -- nvim %F
+Terminal=false
+Type=Application
+Categories=TextEditor;Development;
