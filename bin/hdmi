@@ -269,6 +269,7 @@ elif (( AUDIO )); then hdmi_audio_on
 fi
 
 # ---------- tidy up the desktop ----------
-[[ -x $HOME/.fehbg ]] && "$HOME/.fehbg" >/dev/null 2>&1 &   # redraw wallpaper for the new layout
+# redraw the wallpaper of the active theme for the new layout
+{ feh --no-fehbg --bg-scale "${XDG_STATE_HOME:-$HOME/.local/state}/theme/wallpaper.png" || { [[ -x $HOME/.fehbg ]] && "$HOME/.fehbg"; }; } >/dev/null 2>&1 &
 
 notify "Display" "$DESC"

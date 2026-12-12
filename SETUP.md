@@ -78,7 +78,8 @@ pacman -T neovim-git neovim-remote brave-bin xhidecursor kanagawa-gtk-theme-git
 
 - Font: JetBrainsMono Nerd Font (laptop: in `~/.local/share/fonts/nerd-fonts`; or package
   `ttf-jetbrains-mono-nerd`). Check: `fc-match JetBrainsMonoNerdFontMono`.
-- `tree-sitter` CLI, needed by nvim-treesitter (laptop: from cargo; or `tree-sitter-cli`).
+- `tree-sitter` CLI, needed by nvim-treesitter to build parsers (laptop: from cargo; PC: `tree-sitter-cli`).
+- `feh` draws the theme background; without it `themectl` still creates the image but nothing shows it.
 - Not used on the laptop any more, bindings removed from the i3 config: `rofi`, `i3lock`,
   `playerctl`, `alsa-utils`, `dex`, `polkit-gnome`, `power-profiles-daemon`, `ranger`, `zed`,
   `logiops`. Don't install them, and don't remove them if the PC has them. If the PC relied on
