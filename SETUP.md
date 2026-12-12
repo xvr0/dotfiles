@@ -9,6 +9,7 @@ other monitors/DPI.
 
 ## Rules
 
+- **If laptop and PC differ and it is unclear which is right, the laptop's version wins.**
 - **Never discard PC-only changes.** The PC has not been synced for a long time.
   Save its state first (step 1) and show the user the differences that matter.
 - Don't touch the NVIDIA driver, CUDA, Xorg GPU config, conda envs or kernel setup.
@@ -27,7 +28,8 @@ be elsewhere, e.g. `~/.config/dotfiles`. In the existing clone:
 ```sh
 git status && git stash list && git log --oneline origin/main..   # local work?
 git switch -c pc-before-sync
-git add -A && git commit -m "pc: state before sync"     # check for secrets first
+git add -u && git commit -m "pc: state before sync"     # check for secrets first
+# not `git add -A`: there may be big build folders inside the clone
 ```
 
 Keep that branch local. Look for configs that are real files instead of links too
@@ -153,14 +155,16 @@ sudo cp ~/dotfiles/system/udev/*.rules /etc/udev/rules.d/ && sudo udevadm contro
 
 | What | Where | On the PC |
 |---|---|---|
-| DPI | `~/.Xresources` (own file) | laptop is 192 (2880x1800); set it to match the monitor |
-| Brave scaling | `i3/config`, `$mod+w`: `--force-device-scale-factor=2` | probably too big; ask, see below |
+| DPI | `~/.Xresources` (own file) | not seeded without an eDP panel; create one only if text is too small |
+| Brave scaling | `i3/config`, `$mod+w` | automatic: 2 with an eDP panel, else 1 |
 | DPI toggle | `i3/scripts/dpi-toggle.sh` | values 92/181 are for the laptop |
 | Monitor layout | `~/.screenlayout/monitor.sh` (not in the repo) | i3 runs it at login if it exists; keep the PC's own |
 | HDMI auto-mirror | `bin/hdmi -watch` | turns itself off without an eDP panel |
 | Battery block | `battery-pinebook-pro` | hides itself without `BAT0` |
 | Brightness / keyboard light | `brightnessctl` bindings | no effect, harmless |
-| Username | `/home/xaver` in the conda/juliaup blocks of `.zshrc` | adjust if the user is called differently |
+| Username | `xvr` instead of `xaver` | `.zshrc` uses `$HOME`; don't write `/home/xaver` into tracked files |
+| Caps/Escape swap | `home/xinitrc` | set there if the system keyboard config doesn't do it |
+| Python envs | `.zshrc` | micromamba (`mm`, `mma`) instead of miniconda, detected automatically |
 
 If a tracked file needs a PC-specific value, don't just edit it: that conflicts on the next
 pull. Make the config detect the machine (as the HDMI and battery lines do) or read an

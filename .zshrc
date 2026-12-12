@@ -34,6 +34,7 @@ path=(
   $HOME/.scripts
   $ELITBOARDDIR
   $HOME/intelFPGA/20.1/modelsim_ase/bin
+  $HOME/intelFPGA_lite/20.1/modelsim_ase/bin(N)
   $HOME/intelFPGA_lite/20.1/quartus/bin
 )
 
@@ -41,29 +42,41 @@ path=(
 
 # !! Contents within this block are managed by juliaup !!
 
-path=('/home/xaver/.juliaup/bin' $path)
+path=("$HOME/.juliaup/bin" $path)
 export PATH
 
 # <<< juliaup initialize <<<
 
+if [[ -d $HOME/miniconda3 ]]; then   # laptop; the PC uses micromamba (below)
 # >>> conda initialize >>>
 # !! Contents within this block are managed by 'conda init' !!
-__conda_setup="$('/home/xaver/miniconda3/bin/conda' 'shell.zsh' 'hook' 2> /dev/null)"
+__conda_setup="$("$HOME/miniconda3/bin/conda" 'shell.zsh' 'hook' 2> /dev/null)"
 if [ $? -eq 0 ]; then
     eval "$__conda_setup"
 else
-    if [ -f "/home/xaver/miniconda3/etc/profile.d/conda.sh" ]; then
-        . "/home/xaver/miniconda3/etc/profile.d/conda.sh"
+    if [ -f "$HOME/miniconda3/etc/profile.d/conda.sh" ]; then
+        . "$HOME/miniconda3/etc/profile.d/conda.sh"
     else
-        export PATH="/home/xaver/miniconda3/bin:$PATH"
+        export PATH="$HOME/miniconda3/bin:$PATH"
     fi
 fi
 unset __conda_setup
 # <<< conda initialize <<<
+fi
+
+# micromamba (PC)
+if [[ -x $HOME/bin/micromamba ]]; then
+    export MAMBA_EXE="$HOME/bin/micromamba"
+    export MAMBA_ROOT_PREFIX="$HOME/.local/share/mamba"
+    eval "$("$MAMBA_EXE" shell hook --shell zsh --root-prefix "$MAMBA_ROOT_PREFIX" 2>/dev/null)"
+    alias mm="micromamba"
+    alias mma="micromamba activate"
+fi
 
 # after conda so these take precedence over its python etc.
+# (N): only if it exists; the PC's directory has a date suffix
 path=(
-  /opt/riscv-gnu-toolchain-multi/bin
+  /opt/riscv-gnu-toolchain-multi*/bin(N)
   $HOME/bin
   $HOME/.local/bin
   $path
@@ -146,7 +159,6 @@ function y() {
 alias eda='docker start iic-osic-tools_xserver_uid_1000 >/dev/null; docker exec -it -w /foss/designs iic-osic-tools_xserver_uid_1000 bash'
 alias edat='~/bin/eda-tmux.sh'
 export PATH=$HOME/riscv/bin:$PATH
-export PATH=/opt/riscv-gnu-toolchain-multi/bin/:$PATH
 export PATH=$HOME/lvas/ModernSystemDesign/riscv-tiny-rv32i/isa/build/lib:$PATH
 export PATH=$HOME/lvas/ModernSystemDesign/riscv-vp-plusplus/vp/build/bin:$PATH
 

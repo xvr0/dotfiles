@@ -74,6 +74,8 @@ done <<<"$LINKS"
 while read -r src dst; do
     [[ -n $src ]] || continue
     [[ -e $HOME/$dst ]] && continue
+    # the seed has the DPI of the laptop panel
+    [[ $dst == .Xresources ]] && ! compgen -G "/sys/class/drm/card*-eDP-*" >/dev/null && continue
     if (( CHECK )); then echo "NO SEED     ~/$dst"; bad=1; continue; fi
     mkdir -p "$(dirname "$HOME/$dst")"
     cp "$DOT/$src" "$HOME/$dst"
