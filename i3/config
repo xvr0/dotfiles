@@ -63,7 +63,7 @@ bindsym $mod+Shift+Return exec --no-startup-id kitty -e tmux
 bindsym $mod+c       exec --no-startup-id alacritty --title "floatterm"
 bindsym $mod+d       exec --no-startup-id kitty --title 'fzf-menu' -e sh -c 'i3-dmenu-desktop --dmenu=fzf'
 # HiDPI scaling only on the laptop (eDP panel)
-bindsym $mod+w       exec --no-startup-id sh -c 'ls -d /sys/class/drm/card*-eDP-* >/dev/null 2>&1 && s=2 || s=1; exec brave --force-device-scale-factor=$s'
+bindsym $mod+w       exec --no-startup-id sh -c 'ls -d /sys/class/drm/card*-eDP-* >/dev/null 2>&1 && exec brave --force-device-scale-factor=2 || exec brave --force-device-scale-factor=1'
 bindsym $mod+m       exec env _JAVA_AWT_WM_NONREPARENTING=1 ~/matlab_latest/bin/matlab -desktop
 bindsym $mod+Shift+s exec ~/.config/i3/screenkey.sh
 # unicode picker: right Ctrl (remapped to F20 in autostart); aliases in ~/.config/i3/unicode-symbols.json
@@ -267,7 +267,8 @@ exec_always --no-startup-id picom -b
 # right Ctrl -> F20 (unused) for the unicode picker; re-run by $mod+Shift+c after replugging a keyboard
 exec_always --no-startup-id xmodmap -e 'remove control = Control_R' -e 'keycode 105 = F20'
 # file dialogs (GTK3 + GTK4) show hidden files
-exec --no-startup-id sh -c 'gsettings set org.gtk.Settings.FileChooser show-hidden true; gsettings set org.gtk.gtk4.Settings.FileChooser show-hidden true'
+exec --no-startup-id gsettings set org.gtk.Settings.FileChooser show-hidden true
+exec --no-startup-id gsettings set org.gtk.gtk4.Settings.FileChooser show-hidden true
 # auto-switch on HDMI plug/unplug (single instance, safe on reload); laptops only:
 # on a desktop it would force all monitors into mirror mode
 exec_always --no-startup-id sh -c 'ls -d /sys/class/drm/card*-eDP-* >/dev/null 2>&1 && exec ~/bin/hdmi -watch mirror'
