@@ -52,7 +52,8 @@ bindsym $mod+Shift+r restart
 bindsym $mod+Shift+q kill
 bindsym $mod+Shift+d exec --no-startup-id $scripts/dpi-toggle.sh
 bindsym $mod+F10     exec --no-startup-id $scripts/screen_toggle.sh
-bindsym $mod+i       exec --no-startup-id $scripts/toggle_shader.sh
+# interrupts: timer (14:30, 25m) or battery limit (20%) -> floating alert with chime
+bindsym $mod+i       exec --no-startup-id $scripts/interrupt
 
 #####################
 # keybindings: apps #
@@ -74,7 +75,9 @@ bindsym $mod+u       exec --no-startup-id $scripts/path-picker file
 bindsym $mod+Shift+u exec --no-startup-id $scripts/path-picker file --name
 bindsym $mod+x       exec --no-startup-id $scripts/path-picker dir
 bindsym $mod+Shift+x exec --no-startup-id $scripts/path-picker dir --name
-bindsym Print        exec --no-startup-id scrot ~/%Y-%m-%d-%T-screenshot.png && notify-send "Screenshot saved to ~/$(date +"%Y-%m-%d-%T")-screenshot.png"
+# screenshot, then a prompt: Enter = clipboard, Tab = default path, type a path = save there; +Shift: select a region/window
+bindsym Print        exec --no-startup-id $scripts/screenshot
+bindsym --release Shift+Print exec --no-startup-id $scripts/screenshot --select
 
 ######################################
 # keybindings: media & function keys #
@@ -243,6 +246,9 @@ for_window [class="MATLAB R2024b - academic use" title="Figure.*"] floating enab
 # floating: sized & positioned
 for_window [title="fzf-menu"]  floating enable, resize set 30ppt 30ppt, move position center
 for_window [title="^unicode-picker$"] floating enable, resize set 25ppt 35ppt, move position center
+for_window [title="^screenshot-prompt$"] floating enable, resize set 40ppt 12ppt, move position center
+for_window [title="^interrupt-prompt$"] floating enable, resize set 45ppt 30ppt, move position center
+for_window [title="^interrupt-alert$"] floating enable, sticky enable, resize set 40ppt 25ppt, move position center, focus
 for_window [title="^path-picker$"] floating enable, resize set 50ppt 50ppt, move position center
 for_window [title="^sh$"]      floating enable, resize set 80ppt 80ppt, move position center
 for_window [title="floatterm"] floating enable, resize set 80ppt 80ppt, move position center, move scratchpad, scratchpad show
