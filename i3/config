@@ -54,6 +54,12 @@ bindsym $mod+Shift+d exec --no-startup-id $scripts/dpi-toggle.sh
 bindsym $mod+F10     exec --no-startup-id $scripts/screen_toggle.sh
 # interrupts: timer (14:30, 25m) or battery limit (20%) -> floating alert with chime
 bindsym $mod+i       exec --no-startup-id $scripts/interrupt
+# quick lookup: type a term, get a short answer from Claude (w = web, b = brave)
+bindsym $mod+q       exec --no-startup-id $scripts/quick-search
+# offline dictionary (en definitions, en<->de) with fzf; ctrl+a hands over to Claude
+bindsym $mod+t       exec --no-startup-id $scripts/quick-dict
+# calculator: floating ipython in the scratchpad, mod+n toggles (state is kept)
+bindsym $mod+n       exec --no-startup-id $scripts/calc
 
 #####################
 # keybindings: apps #
@@ -117,6 +123,9 @@ bindsym $mod+Shift+Left  move left
 bindsym $mod+Shift+Down  move down
 bindsym $mod+Shift+Up    move up
 bindsym $mod+Shift+Right move right
+# floating window: push to the left/right edge (keeps size); tiled: move left/right
+bindsym $mod+Shift+h exec --no-startup-id $scripts/float-snap left
+bindsym $mod+Shift+l exec --no-startup-id $scripts/float-snap right
 
 # layout
 bindsym $mod+h split h
@@ -249,6 +258,9 @@ for_window [title="^unicode-picker$"] floating enable, resize set 25ppt 35ppt, m
 for_window [title="^screenshot-prompt$"] floating enable, resize set 40ppt 12ppt, move position center
 for_window [title="^interrupt-prompt$"] floating enable, resize set 45ppt 30ppt, move position center
 for_window [title="^interrupt-alert$"] floating enable, sticky enable, resize set 40ppt 25ppt, move position center, focus
+for_window [title="^quick-search$"] floating enable, resize set 60ppt 60ppt, move position center
+for_window [title="^calc$"]         floating enable, resize set 40ppt 50ppt, move position center, move scratchpad, scratchpad show
+for_window [title="^quick-dict$"]   floating enable, resize set 70ppt 80ppt, move position center
 for_window [title="^path-picker$"] floating enable, resize set 50ppt 50ppt, move position center
 for_window [title="^sh$"]      floating enable, resize set 80ppt 80ppt, move position center
 for_window [title="floatterm"] floating enable, resize set 80ppt 80ppt, move position center, move scratchpad, scratchpad show

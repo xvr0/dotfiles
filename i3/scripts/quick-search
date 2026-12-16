@@ -1,0 +1,90 @@
+#!/bin/zsh
+# Quick search: ask a short question in a floating kitty, get a short answer
+# streamed from Claude, without leaving the workflow. Runs through Claude Code
+# (`claude -p`, Haiku), so it uses the claude.ai subscription: no API billing.
+#   usage:  quick-search            open the prompt (mod+q)
+#           quick-search QUERY      ask QUERY right away (quick-dict: ctrl+a)
+#   prompt: a term or question      e.g.  ordinal scale
+#           Enter on empty / Esc    close
+#   after the answer:
+#           w      ask again with live web search (slower)
+#           b      open the query as a web search in brave, close
+#           Enter  new query
+#           q/Esc  close
+
+model=haiku
+self=${0:A}
+
+if [[ $1 != --run ]]; then
+    exec setsid -f kitty --title quick-search -o remember_window_size=no \
+        zsh -f $self --run "$*" >/dev/null 2>&1 < /dev/null
+fi
+
+# --- inside the kitty window -----------------------------------------------
+path=(~/.local/bin $path)
+system='You answer quick lookups from someone reading a paper or docs. Give a
+precise definition or answer in 2-6 sentences, plain text (no markdown, no
+headings, no preamble), with a short example when it helps. If the term has
+several meanings, give the most common academic or technical one first and
+name the others in one line.'
+
+# ask QUERY [web]  -> streams the answer to the terminal
+ask() {
+    local tools=() sys=$system
+    if [[ $2 == web ]]; then
+        tools=(--tools WebSearch --allowedTools WebSearch)
+        sys+=' Search the web first and base the answer on what you find.'
+        print -P "%F{8}searching the web…%f"
+    else
+        tools=(--tools '')
+    fi
+    # lean one-shot: no MCP servers, settings, hooks, CLAUDE.md or saved session;
+    # run from an empty dir so no project context gets picked up
+    ( cd ${XDG_RUNTIME_DIR:-/tmp} &&
+      claude -p --model $model --effort low "${tools[@]}" \
+        --strict-mcp-config --setting-sources '' --disable-slash-commands \
+        --no-session-persistence --system-prompt $sys \
+        --output-format stream-json --include-partial-messages --verbose -- $1 2>&1 ) |
+    jq -Rj --unbuffered 'fromjson? //
+            {type: "raw", text: .} |
+        if .type == "stream_event" and .event.type == "content_block_delta"
+           and .event.delta.type == "text_delta" then .event.delta.text
+        elif .type == "result" and .is_error then "\nerror: \(.result)\n"
+        elif .type == "raw" then "\(.text)\n"
+        else empty end'
+    print
+}
+
+read_query() {
+    local q
+    REPLY=
+    KEYTIMEOUT=1
+    cancel() { zle send-break }
+    zle -N cancel; bindkey '^[' cancel
+    vared -p '%F{blue}?%f ' q || return 1
+    [[ -n $q ]] && REPLY=$q
+}
+
+query=$2
+while true; do
+    clear
+    if [[ -z $query ]]; then
+        read_query && [[ -n $REPLY ]] || exit 0
+        query=$REPLY
+    else
+        print -P "%F{blue}?%f $query"
+    fi
+    print
+    ask $query
+    while true; do
+        print -nP "\n%F{8}[w] web search  [b] brave  [Enter] new  [q] close%f"
+        read -sk key
+        case $key in
+            w) print "\n"; ask $query web ;;
+            b) setsid -f brave "https://www.google.com/search?q=$(jq -rn --arg q $query '$q|@uri')" >/dev/null 2>&1
+               exit 0 ;;
+            $'\n') query=; continue 2 ;;
+            *) exit 0 ;;
+        esac
+    done
+done

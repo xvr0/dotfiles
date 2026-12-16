@@ -1,0 +1,17 @@
+#!/bin/zsh
+# Push the focused floating window to the left or right edge of its workspace,
+# keeping its size and height. A tiled window just moves left/right as usual.
+#   usage:  float-snap left|right        (mod+shift+h / mod+shift+l)
+
+dir=$1
+[[ $dir == (left|right) ]] || { print -u2 "usage: float-snap left|right"; exit 1 }
+margin=9   # matches gaps: outer 3 + inner 6
+
+ws=$(i3-msg -t get_workspaces | jq -c '.[] | select(.focused) | .rect')
+cmd=$(i3-msg -t get_tree | jq -r --arg dir $dir --argjson ws $ws --argjson m $margin '
+    first(.. | objects | select(.focused? == true)) |
+    if (.floating | endswith("_on")) | not then "move \($dir)"
+    else (if $dir == "left" then $ws.x + $m
+          else $ws.x + $ws.width - .rect.width - $m end) as $x |
+         "move absolute position \($x) px \(.rect.y) px" end')
+i3-msg -q "$cmd"

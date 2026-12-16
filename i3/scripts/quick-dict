@@ -1,0 +1,45 @@
+#!/bin/zsh
+# Quick dictionary: offline fzf search over English definitions (WordNet,
+# English Wiktionary), English<->German (FreeDict) and German Wiktionary, in a
+# floating kitty. No AI, no network. The preview shows every source for the
+# selected term at once (definitions and translations).
+#   usage:  quick-dict              open the search (mod+t)
+#   keys:   type        search terms and short definitions (fuzzy; 'word for exact)
+#           ctrl+t      toggle: search terms only / terms + definitions
+#           Enter       copy the short definition / translation, close
+#           ctrl+a      ask Claude instead (quick-search with the query)
+#           ctrl+o      web search for the query in brave, close
+#           Esc         close
+#   tags:   [en] definition  [en>de] [de>en] translation  [de] German word,
+#           English gloss  [wikt] English Wiktionary
+# Data: ~/.local/share/quick-dict, built once with quick-dict-build.
+
+self=${0:A}
+data=${XDG_DATA_HOME:-$HOME/.local/share}/quick-dict
+
+if [[ $1 != --run ]]; then
+    exec setsid -f kitty --title quick-dict -o remember_window_size=no \
+        zsh -f $self --run >/dev/null 2>&1 < /dev/null
+fi
+
+# --- inside the kitty window -----------------------------------------------
+if [[ ! -r $data/index.tsv ]]; then
+    print "No dictionary yet. Build it once:\n"
+    print "    ${self:h}/quick-dict-build --wiktionary-en"
+    print "    (~690 MB download, a few minutes; leave out --wiktionary-en for ~155 MB)\n"
+    read -sk '?press any key'
+    exit 0
+fi
+
+full=${(q)data}/full.txt
+fzf < $data/index.tsv \
+    --delimiter '\t' --with-nth 1,2,3 --nth 1,3 --tiebreak begin,index --tabstop 1 --no-hscroll \
+    --prompt 'dict> ' --info inline-right \
+    --header 'enter copy · ctrl-t terms only/all · ctrl-a ask Claude · ctrl-o web' \
+    --preview "off={4}; tail -c +\$(( off + 1 )) $full | head -n1 | tr '\\037' '\\n'" \
+    --preview-window 'down,55%,wrap,border-top' \
+    --bind 'ctrl-t:change-nth(1|1,3)' \
+    --bind 'enter:execute-silent(printf %s {3} | xclip -selection clipboard)+accept' \
+    --bind "ctrl-a:become(${(q)self:h}/quick-search {q})" \
+    --bind 'ctrl-o:execute-silent(setsid -f brave "https://www.google.com/search?q=$(jq -rn --arg q {q} '"'"'$q|@uri'"'"')" >/dev/null 2>&1)+abort' \
+    >/dev/null

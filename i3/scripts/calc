@@ -1,0 +1,15 @@
+#!/bin/zsh
+# Calculator: a floating IPython that lives in the scratchpad, so variables and
+# history survive between uses. First press starts it, then it toggles.
+#   usage:  calc        (mod+n)
+#   inside: math is star-imported (sqrt, pi, log, ...), numpy as np;
+#           _ is the last result; exit / Ctrl+D quits for real
+
+i3-msg -q '[title="^calc$"] scratchpad show' 2>/dev/null && exit 0
+
+exec setsid -f kitty --title calc -o remember_window_size=no \
+    /usr/bin/ipython --no-banner --no-confirm-exit \
+    --InteractiveShellApp.exec_lines='from math import *' \
+    --InteractiveShellApp.exec_lines='import numpy as np' \
+    --TerminalInteractiveShell.term_title=False \
+    >/dev/null 2>&1 < /dev/null
