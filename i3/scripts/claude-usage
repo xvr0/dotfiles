@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# i3blocks: Claude weekly limit (the same numbers /usage shows)
+#   uses Claude Code's OAuth token (~/.claude/.credentials.json); the usage
+#   endpoint is a read-only status call and costs nothing from the limit.
+#   text : weekly % used, colored by pace (more used than the share of the week
+#          that has passed -> $warn, >= 90% -> $crit)
+#   left click: notification with the 5h session, weekly %, pace and reset time
+#   env (block properties): warn, crit = colors
+#   If the token is expired (Claude Code refreshes it when you use it), the
+#   last good value is shown with a "?".
+
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/claude-usage.json"
+creds="$HOME/.claude/.credentials.json"
+icon="󰚩"
+
+tok=$(jq -r '.claudeAiOauth.accessToken // empty' "$creds" 2>/dev/null)
+stale=""
+if [[ -n $tok ]] && resp=$(curl -sf --max-time 10 https://api.anthropic.com/api/oauth/usage \
+        -H "Authorization: Bearer $tok" -H "anthropic-beta: oauth-2025-04-20") \
+        && jq -e '.seven_day.utilization' <<<"$resp" >/dev/null 2>&1; then
+    mkdir -p "${cache%/*}"; printf '%s' "$resp" >"$cache"
+else
+    resp=$(cat "$cache" 2>/dev/null) || { echo "$icon ? "; exit 0; }
+    stale="?"
+fi
+
+read -r week week_reset sess sess_reset < <(jq -r '[
+    (.seven_day.utilization_precise // .seven_day.utilization),
+    .seven_day.resets_at,
+    (.five_hour.utilization // 0),
+    (.five_hour.resets_at // "")] | map(tostring) | join(" ")' <<<"$resp")
+
+now=$(date +%s)
+reset_s=$(date -d "$week_reset" +%s)
+# share of the 7-day window that has passed, in %
+pace=$(( (7*86400 - (reset_s - now)) * 100 / (7*86400) ))
+(( pace < 0 )) && pace=0; (( pace > 100 )) && pace=100
+pct=$(printf '%.0f' "$week")
+left_h=$(( (reset_s - now) / 3600 ))
+left="$(( left_h / 24 ))d$(( left_h % 24 ))h"
+
+if [[ ${BLOCK_BUTTON:-} == 1 ]]; then
+    sess_line="session (5h): $(printf '%.0f' "$sess")%"
+    [[ -n $sess_reset && $sess_reset != null ]] && sess_line+=", resets $(date -d "$sess_reset" '+%H:%M')"
+    notify-send -t 6000 "Claude usage${stale:+ (cached)}" \
+        "week: $pct% used, $pace% of the week passed
+resets $(date -d "$week_reset" '+%a %H:%M') (in $left)
+$sess_line"
+fi
+
+echo "$icon $pct%$stale "   # full_text
+echo "$icon $pct%$stale "   # short_text
+if (( pct >= 90 )); then echo "${crit:-#E82424}"
+elif (( pct > pace )); then echo "${warn:-#E6C384}"
+fi
