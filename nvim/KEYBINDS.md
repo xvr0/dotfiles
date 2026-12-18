@@ -115,6 +115,7 @@ Opening bracket (`(`) adds inner spaces `( x )`, closing (`)`) doesn't `(x)`.
 | `<leader>z` | n | Type any shell command and run it in the tmux pane, in nvim's cwd (`<Tab>` completes, `<Up>` history) |
 | `<leader>y` | n | Repeat last tmux command (`<leader>x`, `m`, `M` or `z`) |
 | `<leader>rr` | n | Send current cell to tmux REPL |
+| `<leader>T` | n | Not in tmux yet: move this nvim into a new tmux session (session restored in a new kitty window, old window closed; refuses with unsaved buffers, terminal buffers are dropped) |
 
 ## Claude in another tmux window (`lua/claude_send.lua`)
 

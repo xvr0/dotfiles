@@ -59,6 +59,7 @@ map("n", "<leader>M", function() runner.make(true) end, { desc = "Run make <targ
 map("n", "<leader>z", runner.custom, { desc = "Run a shell command in tmux" })
 map("n", "<leader>y", runner.repeat_last, { desc = "Repeat last tmux command", silent = true })
 map("n", "<leader>rr", runner.send_cell, { desc = "Evaluate cell in tmux REPL", silent = true })
+map("n", "<leader>T", function() require("to_tmux").move() end, { desc = "Move this nvim into a new tmux session" })
 
 -------------------------------
 -- CLAUDE (session in another tmux window)
