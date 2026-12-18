@@ -8,6 +8,7 @@ bat
 bc
 biber
 blueman
+bluetui
 bluez
 bluez-utils
 boost

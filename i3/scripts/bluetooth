@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# i3blocks bluetooth widget (counterpart of the network block)
+#   shows a Nerd Font icon: off / on / connected (+ device name)
+#   left click  : bluetui in a floating kitty (falls back to bluetoothctl)
+#   middle click: power on/off
+#   right click : notification with the connected devices
+bluetoothctl list 2>/dev/null | grep -q Controller || exit 0   # no adapter (desktop): hide the block
+
+powered() { bluetoothctl show | grep -q 'Powered: yes'; }
+connected() { bluetoothctl devices Connected | cut -d' ' -f3-; }
+
+case "${BLOCK_BUTTON:-}" in
+    1)
+        tui=bluetui; command -v bluetui >/dev/null || tui=bluetoothctl
+        setsid -f kitty --class floating-bluetooth --title "$tui" -e "$tui" >/dev/null 2>&1 ;;
+    2)
+        if powered; then bluetoothctl power off; else bluetoothctl power on; fi >/dev/null
+        sleep 0.5 ;;
+    3)
+        if ! powered; then msg="off"; else msg=$(connected); fi
+        notify-send -t 4000 "Bluetooth" "${msg:-on, nothing connected}" ;;
+esac
+
+if ! powered; then echo "󰂲 "; exit 0; fi
+devs=$(connected)
+if [[ -z $devs ]]; then echo "󰂯 "; exit 0; fi
+n=$(wc -l <<<"$devs")
+if (( n == 1 )); then echo "󰂱 $devs "; else echo "󰂱 $n "; fi

@@ -244,6 +244,7 @@ for_window [class=alacritty] focus
 for_window [window_role="About"] floating enable
 for_window [class="feh"] floating enable
 for_window [class="floating-nmtui"] floating enable, resize set 60 ppt 70 ppt, move position center
+for_window [class="floating-bluetooth"] floating enable, resize set 60 ppt 70 ppt, move position center
 for_window [class="Alacritty"] floating enable
 
 # floating: plots & scientific apps
