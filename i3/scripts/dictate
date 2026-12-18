@@ -1,0 +1,23 @@
+#!/bin/zsh
+# Dictation, fully local (whisper-live, whisper.cpp): records the microphone,
+# shows the text in a floating kitty window; Enter copies it to the clipboard
+# and closes, Backspace drops the last piece, Esc cancels. Toggle: press again.
+#   usage:  dictate --menu    (mod+shift+y) close, or open the i3 mode to pick:
+#                             d deutsch, e english, a auto
+#           dictate [lang]    lang: de, en, auto
+
+MENU='dictate: d deutsch · e english · a auto'  # = i3 mode name
+
+running() { pgrep -f 'whisper-live dictate' >/dev/null }
+
+if [[ $1 == --menu ]]; then
+    if running; then exec $0; else exec i3-msg -q "mode \"$MENU\""; fi
+fi
+if running; then
+    i3-msg -q '[title="^dictate$"] kill'; exit 0
+fi
+exec setsid -f kitty --title dictate -o remember_window_size=no \
+    -o background_opacity=0.85 -o font_size=14 -o window_padding_width=10 \
+    -o confirm_os_window_close=0 \
+    ${0:h}/whisper-live dictate @DEFAULT_SOURCE@ ${1:-auto} \
+    >/dev/null 2>&1 </dev/null

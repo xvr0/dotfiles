@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""Local live speech-to-text (whisper.cpp server) for a kitty window.
+
+Records a PulseAudio/PipeWire source with parec, cuts it into utterances at
+speech pauses (energy VAD) and transcribes each utterance once, as a whole,
+with the previous text as context. Much more accurate than a sliding window.
+
+  whisper-live subs    SOURCE [lang]   subtitles: newest lines at the bottom
+  whisper-live dictate SOURCE [lang]   dictation: Enter copies the text to the
+                                       clipboard and quits, Backspace drops the
+                                       last piece, Esc quits without copying
+  lang: de, en, auto (default auto)
+  model: ~/.local/share/whisper/ggml-<name>.bin; default small for subs and
+         large-v3-turbo-q5_0 for dictate (CPU); ~/.local/share/whisper/model
+         (one line: a name) sets both, env SUBS_MODEL=<name> overrides
+
+Called by the subtitles and dictate scripts next to this one.
+"""
+import http.client, io, json, os, queue, re, select, shutil, signal, socket
+import subprocess, sys, termios, textwrap, threading, time, tty, wave
+
+import numpy as np
+
+SERVER = os.path.expanduser("~/.local/src/whisper.cpp/build/bin/whisper-server")
+RATE, FRAME = 16000, 480                     # 30 ms frames
+PRE_ROLL = 10                                # frames kept before speech starts
+MIN_SPEECH = 0.4                             # s, shorter blips are dropped
+HALLUCINATIONS = re.compile(                 # whisper's favourite inventions on noise
+    r"^\W*$|^[\[(].*[\])]$|untertitel|copyright|amara\.org|vielen dank\.?$|"
+    r"thanks? (you )?for watching|thank you\.?$|tschüss\.?$", re.I)
+
+mode, source = sys.argv[1], sys.argv[2]
+lang = sys.argv[3] if len(sys.argv) > 3 else "auto"
+DICTATE = mode == "dictate"
+# subtitles must keep up (small: ~0.1 s per s of audio on the CPU), dictation
+# may take a moment and gets the much better turbo (~0.35 s per s)
+# ~/.local/share/whisper/model (untracked, one line, e.g. large-v3-turbo on a GPU
+# machine) sets it for both modes; SUBS_MODEL overrides everything
+DIR = os.path.expanduser("~/.local/share/whisper")
+try:
+    local = open(f"{DIR}/model").read().strip()
+except OSError:
+    local = ""
+MODEL = "%s/ggml-%s.bin" % (DIR, os.environ.get("SUBS_MODEL") or local
+                            or ("large-v3-turbo-q5_0" if DICTATE else "small"))
+SILENCE_END = 0.8 if DICTATE else 0.6        # s of quiet that ends an utterance
+MAX_LEN = 14.0 if DICTATE else 8.0           # s, longer speech is cut (audio-ctx 768 ~ 15 s)
+
+pieces, state, lock = [], {"status": "loading model", "busy": 0}, threading.Lock()
+cur = {"speech": None}                       # utterance being recorded
+jobs, redraw = queue.Queue(), threading.Event()
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+PORT = free_port()
+server = subprocess.Popen(
+    [SERVER, "-m", MODEL, "-t", "8", "-l", lang, "-sns",
+     "--host", "127.0.0.1", "--port", str(PORT)],
+    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+rec = None
+
+
+def stop_server():
+    server.terminate()
+    try:
+        server.wait(2)
+    except subprocess.TimeoutExpired:
+        server.kill()
+
+
+def transcribe(pcm, prompt):
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(RATE)
+        w.writeframes(pcm.tobytes())
+    # the encoder costs what audio_ctx says (1500 = 30 s), so size it to the clip
+    # (large models loop on a short one: "Ask not Ask not ...", so >= 768 there)
+    actx = min(1500, max(int(len(pcm) / RATE * 50) + 64, 768 if "large" in MODEL else 0))
+    fields = {"response_format": "json", "temperature": "0", "language": lang,
+              "prompt": prompt[-200:], "audio_ctx": str(actx)}
+    b = "whisperlive" + str(time.time_ns())
+    body = b"".join(
+        f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
+        for k, v in fields.items())
+    body += (f'--{b}\r\nContent-Disposition: form-data; name="file"; filename="a.wav"\r\n'
+             f"Content-Type: audio/wav\r\n\r\n").encode() + buf.getvalue() + f"\r\n--{b}--\r\n".encode()
+    c = http.client.HTTPConnection("127.0.0.1", PORT, timeout=120)
+    c.request("POST", "/inference", body, {"Content-Type": f"multipart/form-data; boundary={b}"})
+    return json.loads(c.getresponse().read()).get("text", "").strip()
+
+
+def worker():
+    while True:
+        pcm, n = jobs.get(), 1
+        while not jobs.empty() and len(pcm) < MAX_LEN * RATE:  # catch up on a backlog
+            pcm = np.concatenate([pcm, np.zeros(RATE // 4, np.int16), jobs.get()])
+            n += 1
+        with lock:
+            prompt = " ".join(pieces)
+        try:
+            text = " ".join(transcribe(pcm, prompt).split())
+        except Exception as e:
+            text = f"[error: {e}]"
+        with lock:
+            if text and not HALLUCINATIONS.search(text):
+                pieces.append(text)
+            state["busy"] -= n
+        redraw.set()
+        for _ in range(n):
+            jobs.task_done()
+
+
+def submit(frames):
+    if len(frames) * FRAME / RATE >= MIN_SPEECH:
+        with lock:
+            state["busy"] += 1
+        jobs.put(np.concatenate(frames))
+        redraw.set()
+
+
+def recorder():
+    """Energy VAD with an adaptive noise floor. cur["speech"] holds the
+    utterance in progress, so finish() can flush it."""
+    global rec
+    rec = subprocess.Popen(["parec", "-d", source, "--format=s16le", f"--rate={RATE}",
+                            "--channels=1", "--raw", "--latency-msec=60"],
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    floor, pre, quiet = 200.0, [], 0
+    while True:
+        raw = rec.stdout.read(FRAME * 2)
+        if len(raw) < FRAME * 2:
+            return
+        f = np.frombuffer(raw, np.int16)
+        e = float(np.sqrt(np.mean(f.astype(np.float32) ** 2)))
+        loud = e > max(3 * floor, 150)
+        with lock:
+            speech = cur["speech"]
+            if speech is None:
+                if not loud:
+                    floor = 0.95 * floor + 0.05 * e
+                pre = (pre + [f])[-PRE_ROLL:]
+                if loud:
+                    cur["speech"], quiet = pre[:], 0
+                    state["status"] = "hearing"
+                continue
+            speech.append(f)
+            quiet = 0 if loud else quiet + 1
+            done = (quiet * FRAME / RATE >= SILENCE_END
+                    or len(speech) * FRAME / RATE >= MAX_LEN)
+            if done:
+                cur["speech"], pre = None, []
+                state["status"] = "listening"
+        if done:
+            submit(speech)
+        redraw.set()
+
+
+def wait_server():
+    for _ in range(600):
+        if server.poll() is not None:
+            return False
+        try:
+            c = http.client.HTTPConnection("127.0.0.1", PORT, timeout=1)
+            c.request("GET", "/"); c.getresponse().read()
+            return True
+        except OSError:
+            time.sleep(0.1)
+    return False
+
+
+def draw():
+    cols, rows = shutil.get_terminal_size()
+    with lock:
+        text, busy = " ".join(pieces), state["busy"]
+        status = state["status"] + (" · transcribing" if busy else "")
+    lines = []
+    for para in ([text] if DICTATE else pieces):
+        lines += textwrap.wrap(para, cols - 1) or []
+    if DICTATE:
+        help_ = f"{lang} · {status}   ⏎ copy & close · ⌫ drop last · esc cancel"
+    else:
+        help_ = f"{lang} · {status}"
+    lines = lines[-(rows - 1):]
+    if not DICTATE:  # subtitles sit at the bottom, like subtitles do
+        lines = [""] * (rows - 1 - len(lines)) + lines
+    out = "\x1b[H\x1b[2J" + "\r\n".join(lines)
+    out += f"\x1b[{rows};1H\x1b[2m{help_[:cols - 1]}\x1b[0m"
+    sys.stdout.write(out); sys.stdout.flush()
+
+
+def finish(copy):
+    if rec:
+        rec.terminate()
+    if copy:
+        with lock:
+            speech, cur["speech"] = cur["speech"], None
+        if speech:
+            submit(speech)
+        state["status"] = "finishing"; draw()
+        jobs.join()
+        text = " ".join(pieces)
+        if text:
+            subprocess.run(["xclip", "-selection", "clipboard"], input=text.encode(),
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                           start_new_session=True)  # xclip must outlive the window
+            subprocess.Popen(["notify-send", "-t", "2000", "dictate",
+                            f"{len(text.split())} words copied"])
+    stop_server()
+    sys.exit(0)
+
+
+def main():
+    signal.signal(signal.SIGHUP, lambda *_: (stop_server(), os._exit(0)))
+    signal.signal(signal.SIGTERM, lambda *_: (stop_server(), os._exit(0)))
+    signal.signal(signal.SIGWINCH, lambda *_: redraw.set())
+    fd, old = sys.stdin.fileno(), None
+    try:
+        old = termios.tcgetattr(fd)
+        tty.setcbreak(fd)
+    except termios.error:
+        pass
+    sys.stdout.write("\x1b[?25l")  # hide cursor
+    try:
+        draw()
+        if not wait_server():
+            state["status"] = "whisper-server failed to start"; draw(); time.sleep(5)
+            return
+        state["status"] = "listening"; redraw.set()
+        threading.Thread(target=worker, daemon=True).start()
+        threading.Thread(target=recorder, daemon=True).start()
+        while True:
+            if redraw.is_set():
+                redraw.clear()
+                draw()
+            if not old:  # no terminal: nothing to read
+                time.sleep(0.1)
+                continue
+            if not select.select([sys.stdin], [], [], 0.1)[0]:
+                continue
+            k = os.read(fd, 8)
+            if DICTATE and k in (b"\r", b"\n"):
+                finish(True)
+            elif k == b"\x1b" or (k == b"q" and not DICTATE):
+                finish(False)
+            elif DICTATE and k in (b"\x7f", b"\x08"):
+                with lock:
+                    if pieces:
+                        pieces.pop()
+                redraw.set()
+    finally:
+        if old:
+            termios.tcsetattr(fd, termios.TCSADRAIN, old)
+        stop_server()
+
+
+main()

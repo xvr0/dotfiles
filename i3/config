@@ -60,6 +60,26 @@ bindsym $mod+q       exec --no-startup-id $scripts/quick-search
 bindsym $mod+t       exec --no-startup-id $scripts/quick-dict
 # calculator: floating ipython in the scratchpad, mod+n toggles (state is kept)
 bindsym $mod+n       exec --no-startup-id $scripts/calc
+# local whisper (scripts/whisper-live): mod+y live subtitles of what is playing,
+# mod+shift+y dictation (Enter copies). Both ask for the language in an i3 mode
+# (names must match MENU in the scripts); pressing the key again closes them.
+bindsym $mod+y       exec --no-startup-id $scripts/subtitles --menu
+bindsym $mod+Shift+y exec --no-startup-id $scripts/dictate --menu
+mode "subtitles: d deutsch · e english · a auto · shift = sound on" {
+    bindsym d       exec --no-startup-id $scripts/subtitles de, mode "default"
+    bindsym e       exec --no-startup-id $scripts/subtitles en, mode "default"
+    bindsym a       exec --no-startup-id $scripts/subtitles auto, mode "default"
+    bindsym Shift+d exec --no-startup-id $scripts/subtitles -a de, mode "default"
+    bindsym Shift+e exec --no-startup-id $scripts/subtitles -a en, mode "default"
+    bindsym Shift+a exec --no-startup-id $scripts/subtitles -a auto, mode "default"
+    bindsym Escape  mode "default"
+}
+mode "dictate: d deutsch · e english · a auto" {
+    bindsym d      exec --no-startup-id $scripts/dictate de, mode "default"
+    bindsym e      exec --no-startup-id $scripts/dictate en, mode "default"
+    bindsym a      exec --no-startup-id $scripts/dictate auto, mode "default"
+    bindsym Escape mode "default"
+}
 
 #####################
 # keybindings: apps #
@@ -260,6 +280,9 @@ for_window [title="^screenshot-prompt$"] floating enable, resize set 40ppt 12ppt
 for_window [title="^interrupt-prompt$"] floating enable, resize set 45ppt 30ppt, move position center
 for_window [title="^interrupt-alert$"] floating enable, sticky enable, resize set 40ppt 25ppt, move position center, focus
 for_window [title="^quick-search$"] floating enable, resize set 60ppt 60ppt, move position center
+for_window [title="^subtitles$"]  floating enable, sticky enable, border none, resize set 80ppt 15ppt, move position 10ppt 82ppt
+no_focus [title="^subtitles$"]
+for_window [title="^dictate$"]    floating enable, resize set 60ppt 25ppt, move position 20ppt 65ppt
 for_window [title="^calc$"]         floating enable, resize set 40ppt 50ppt, move position center, move scratchpad, scratchpad show
 for_window [title="^quick-dict$"]   floating enable, resize set 70ppt 80ppt, move position center
 for_window [title="^path-picker$"] floating enable, resize set 50ppt 50ppt, move position center

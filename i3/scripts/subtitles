@@ -1,0 +1,71 @@
+#!/bin/zsh
+# Live subtitles for whatever is playing, fully local (whisper-live, whisper.cpp).
+# Default: silences the speakers by routing all audio into a null sink "subs"
+# and transcribes that. -a (also): audio keeps playing, the monitor of the
+# current output (speakers or headphones) is transcribed instead.
+# Shown in a semi-transparent kitty strip at the bottom (colors follow
+# themectl, since it is a normal kitty). Toggle: press again.
+#   usage:  subtitles --menu        (mod+y) close, or open the i3 mode to pick:
+#                                   d de, e en, a auto; shift: sound stays on
+#           subtitles [-a] [lang]   lang: de, en, auto (auto guesses per sentence)
+
+MENU='subtitles: d deutsch · e english · a auto · shift = sound on'  # = i3 mode name
+
+running() { pgrep -f 'subtitles --run' >/dev/null }
+
+if [[ $1 == --menu ]]; then
+    if running; then exec $0; else exec i3-msg -q "mode \"$MENU\""; fi
+fi
+if [[ $1 != --run ]]; then
+    if running; then  # (i3-msg kill succeeds even on no match, so ask pgrep)
+        i3-msg -q '[title="^subtitles$"] kill'; exit 0
+    fi
+    SUBS_PREV=$(xdotool getactivewindow 2>/dev/null) exec setsid -f kitty --title subtitles \
+        -o remember_window_size=no -o background_opacity=0.6 -o font_size=15 \
+        -o window_padding_width=6 -o confirm_os_window_close=0 \
+        $0 --run "$@" >/dev/null 2>&1 </dev/null
+fi
+shift
+also=0; [[ $1 == -a ]] && { also=1; shift; }
+
+orig=$(pactl get-default-sink)
+mods=()
+if (( also )); then
+    src=$orig.monitor
+else
+    src=subs.monitor
+    pactl list short sinks | grep -qP '^\d+\tsubs\t' ||
+        mods+=$(pactl load-module module-null-sink sink_name=subs \
+            sink_properties=device.description=Subtitles)
+fi
+
+move_all() {  # move every playing stream to sink $1
+    pactl list short sink-inputs | cut -f1 | while read -r id; do
+        pactl move-sink-input "$id" "$1" 2>/dev/null
+    done
+}
+
+cleanup() {
+    trap '' EXIT HUP INT TERM  # kitty sends HUP more than once
+    [[ -n $wpid ]] && kill $wpid 2>/dev/null && wait $wpid
+    if (( ! also )); then
+        pactl set-default-sink "$orig" 2>/dev/null
+        move_all "$orig"
+    fi
+    for m in ${(Oa)mods}; do pactl unload-module $m 2>/dev/null; done
+    exit 0
+}
+trap cleanup EXIT HUP INT TERM
+
+(( also )) || { pactl set-default-sink subs; move_all subs; }  # new streams too
+
+# keep focus on the video (no_focus does not apply on a fresh workspace)
+[[ -n $SUBS_PREV ]] && for i in {1..30}; do
+    [[ $(xdotool getactivewindow getwindowname 2>/dev/null) == subtitles ]] &&
+        { i3-msg -q "[id=$SUBS_PREV] focus"; break; }
+    sleep 0.1
+done &!
+
+${0:h}/whisper-live subs $src ${1:-auto} &
+wpid=$!
+wait $wpid  # in the background, so a signal runs the trap right away

@@ -185,7 +185,46 @@ Missing ones do no harm, only the matching alias or keybinding fails.
 | iic-osic-tools container, `~/eda/designs` | `eda`, `edat` | github.com/iic-jku/iic-osic-tools, `start_x.sh` |
 | `~/oss-cad-suite`, `~/apicula-tlvds` | `$OSS_CAD`, `$GOWIN_PACK` | YosysHQ/oss-cad-suite-build; apicula fork: rsync |
 | `/opt/riscv-gnu-toolchain-multi`, `~/riscv` | PATH | rsync or build riscv-gnu-toolchain |
+| `~/.local/src/whisper.cpp`, `~/.local/share/whisper/` | `$mod+y` subtitles, `$mod+Shift+y` dictation | see **Local speech-to-text** below |
 | `~/matlab_latest` | `matlab` alias, `$mod+m` | low priority. If the GUI segfaults at start: `git show 73266b0:matlab/CRASH_NOTES.md` |
+
+### Local speech-to-text (subtitles, dictation)
+
+`i3/scripts/whisper-live` runs a whisper.cpp server and transcribes utterances cut at speech
+pauses. `subtitles` (`$mod+y`) reads what is playing, `dictate` (`$mod+Shift+y`) the mic. Both
+first ask for the language in an i3 mode: `d` deutsch, `e` english, `a` auto, and for
+subtitles `Shift+` keeps the sound on. Needs `xclip xdotool libnotify libpulse kitty` (all in
+step 4) and `python-numpy`.
+
+The laptop builds for the CPU, which is why subtitles use `small` there. The PC has an NVIDIA
+GPU: build with CUDA and use `large-v3-turbo` for both (much better in German and in meetings,
+on a desktop GPU it should keep up with live speech easily).
+
+```sh
+sudo pacman -S --needed cuda python-numpy     # user runs sudo; cuda goes to /opt/cuda
+git clone --depth 1 https://github.com/ggml-org/whisper.cpp ~/.local/src/whisper.cpp
+cd ~/.local/src/whisper.cpp
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DGGML_CUDA=ON \
+  -DCMAKE_CUDA_COMPILER=/opt/cuda/bin/nvcc -DCMAKE_CUDA_ARCHITECTURES=native
+cmake --build build -j --target whisper-server whisper-cli
+
+mkdir -p ~/.local/share/whisper && cd ~/.local/share/whisper
+curl -LO https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin
+echo large-v3-turbo > model                   # untracked, per machine: model for both modes
+```
+
+Check that the GPU is used (should say `CUDA` and take well under a second):
+
+```sh
+~/.local/src/whisper.cpp/build/bin/whisper-cli -m ~/.local/share/whisper/ggml-large-v3-turbo.bin \
+  -l en -f ~/.local/src/whisper.cpp/samples/jfk.wav 2>&1 | grep -E "CUDA|total time|fellow"
+```
+
+- If the build can't find CUDA from the micromamba envs, make sure `/opt/cuda/bin/nvcc` is
+  the one used (`-DCMAKE_CUDA_COMPILER` above) and no env is active.
+- Laptop (CPU) instead: same commands without the three CUDA options, and models `small` +
+  `large-v3-turbo-q5_0`, no `model` file.
+- Model for one run only: `SUBS_MODEL=<name> subtitles de`.
 
 ## 10. Check
 
