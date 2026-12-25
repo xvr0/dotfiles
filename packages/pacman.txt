@@ -97,7 +97,6 @@ python-numba
 python-pip
 python-pipx
 python-pygame
-python-pypandoc
 python-pyqt5
 python-scipy
 python-virtualenv
