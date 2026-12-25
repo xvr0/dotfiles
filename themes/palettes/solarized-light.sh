@@ -6,7 +6,6 @@
 
 variant=light
 nvim_colorscheme=solarized
-tmux_theme=solarized/light
 yazi_flavor=solarized-light
 
 # base
@@ -38,18 +37,9 @@ border_focused="#2AA198"
 ws_focused="#268BD2"
 ws_focused_text="#FDF6E3"
 
-# tmux status line
-tmux_text="#657B83"
-tmux_bg_bar="#EEE8D5"
-tmux_bg_pane="#FDF6E3"
+# tmux: active pane border, copy-mode selection
 tmux_highlight="#93A1A1"
-tmux_selection="#FDF6E3"
-tmux_info="#268BD2"
-tmux_accent="#268BD2"
-tmux_notice="#B58900"
-tmux_error="#DC322F"
-tmux_muted="#2AA198"
-tmux_alert="#D33682"
+tmux_selection="#EEE8D5"   # base2 (copy-mode selection)
 
 # GTK apps (file dialogs, ...) and the system dark/light preference (Brave, libadwaita)
 gtk_theme=Adwaita

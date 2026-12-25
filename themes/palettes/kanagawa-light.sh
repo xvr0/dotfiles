@@ -4,7 +4,6 @@
 
 variant=light           # dark | light  -> nvim 'background', yazi flavor
 nvim_colorscheme=kanagawa
-tmux_theme=lotus        # tmux-kanagawa (ukiyo) variant: wave | dragon | lotus
 yazi_flavor=kanagawa-lotus
 
 # base
@@ -33,18 +32,9 @@ on_violet_soft="#545464"
 wallpaper="#DCD5AC"        # lotusWhite1, a bit darker than windows so they stand out
 border_focused="#9FB5C9"
 
-# tmux status line (replaces the plugin's brown/red "lotus" defaults)
-tmux_text="#545464"
-tmux_bg_bar="#E7DBA0"      # lotusWhite4
-tmux_bg_pane="#F2ECBC"
+# tmux: active pane border, copy-mode selection
 tmux_highlight="#766B90"   # active pane border
 tmux_selection="#C9CBD1"   # current window tab
-tmux_info="#597B75"
-tmux_accent="#766B90"      # session icon (left)
-tmux_notice="#E98A00"
-tmux_error="#C84053"
-tmux_muted="#B35B79"
-tmux_alert="#CC6D00"
 
 # i3bar
 ws_focused="#9FB5C9"       # focused workspace button (lotusBlue3)

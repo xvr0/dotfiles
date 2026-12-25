@@ -4,7 +4,6 @@
 
 variant=dark            # dark | light  -> nvim 'background', yazi flavor
 nvim_colorscheme=kanagawa
-tmux_theme=wave         # tmux-kanagawa (ukiyo) variant: wave | dragon | lotus
 yazi_flavor=kanagawa
 
 # base
@@ -33,18 +32,9 @@ on_violet_soft="#DCD7BA"
 wallpaper="#1F1F28"
 border_focused="#957FB8"
 
-# tmux status line (tmux-kanagawa / ukiyo semantic colors, defaults of "wave")
-tmux_text="#dcd7ba"
-tmux_bg_bar="#2a2a37"
-tmux_bg_pane="#363646"
+# tmux: active pane border, copy-mode selection
 tmux_highlight="#363646"
 tmux_selection="#54546D"
-tmux_info="#6a9589"
-tmux_accent="#938aa9"
-tmux_notice="#dca561"
-tmux_error="#e46876"
-tmux_muted="#d27e99"
-tmux_alert="#ff9e3b"
 
 # i3bar
 ws_focused="#7E9CD8"       # focused workspace button (crystalBlue)
