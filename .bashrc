@@ -203,5 +203,26 @@ y() {
 if [[ ${BLE_VERSION-} ]]; then
     bleopt history_share=on              # history shared between open shells, like zsh
     bleopt complete_auto_delay=100       # inline suggestion after 100 ms of no typing
+
+    # colors: only the terminal's 16 palette colors (0-15), so they follow themectl.
+    # defaults made builtins bright red and dirs bright blue + underlined, like zsh-syntax-highlighting now
+    ble-face -s auto_complete         fg=8                  # suggestion: theme's dim grey, no background
+    ble-face -s command_builtin       fg=2
+    ble-face -s command_builtin_dot   fg=2,bold
+    ble-face -s command_file          fg=2
+    ble-face -s command_alias         fg=2
+    ble-face -s command_function      fg=2
+    ble-face -s command_keyword       fg=4
+    ble-face -s command_directory     fg=4
+    ble-face -s syntax_error          fg=1,bold             # unknown command / syntax error
+    ble-face -s syntax_quoted         fg=3
+    ble-face -s syntax_quotation      fg=3
+    ble-face -s syntax_param_expansion fg=5
+    ble-face -s syntax_tilde          fg=4
+    ble-face -s filename_directory    fg=4
+    ble-face -s filename_link         fg=6
+    ble-face -s filename_executable   fg=2
+    ble-face -s filename_url          fg=4
+    ble-face -s argument_option       none
     ble-attach
 fi
