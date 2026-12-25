@@ -3,3 +3,9 @@
 [flavor]
 dark = "{{yazi_flavor}}"
 light = "{{yazi_flavor}}"
+
+# round ends on the status bar segments (like i3bar, tmux and lualine)
+[status]
+sep_left  = { open = "\ue0b6", close = "\ue0b4" }
+sep_right = { open = "\ue0b6", close = "\ue0b4" }
+overall   = { fg = "{{fg}}" }   # no background: transparent like the other bars
