@@ -34,7 +34,7 @@ include `test -f ~/.local/state/theme/i3-colors.conf && echo ~/.local/state/them
 font pango: JetBrainsMonoNerdFontMono 10
 
 workspace_layout default
-for_window [class="."] border pixel 3
+for_window [class="."] border pixel 2
 gaps inner 6
 gaps outer 3
 
