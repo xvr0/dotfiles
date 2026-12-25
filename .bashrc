@@ -98,6 +98,7 @@ shopt -s histappend checkwinsize globstar autocd cdspell
 [[ -r /usr/share/bash-completion/bash_completion ]] && . /usr/share/bash-completion/bash_completion
 
 alias ls='ls --color=auto'
+alias ll='ls -l'
 alias grep='grep --color=auto'
 
 # prompt like oh-my-zsh robbyrussell:  ➜  dir git:(branch) ✗
