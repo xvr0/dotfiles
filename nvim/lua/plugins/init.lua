@@ -18,7 +18,12 @@ return {
     opts = { transparent = { enabled = true } },
   },
   { "nvim-tree/nvim-web-devicons", opts = {} },
-  { "echasnovski/mini.statusline", opts = {} },
+  {
+    "nvim-lualine/lualine.nvim",
+    config = function()
+      require "plugins.configs.lualine"
+    end,
+  },
   { "akinsho/bufferline.nvim", opts = require "plugins.configs.bufferline" },
   {
     "lewis6991/gitsigns.nvim",

@@ -34,7 +34,7 @@ border_focused="#9FB5C9"
 
 # tmux: active pane border, copy-mode selection
 tmux_highlight="#766B90"   # active pane border
-tmux_selection="#C9CBD1"   # current window tab
+tmux_selection="#C9CBD1"   # copy-mode selection
 
 # i3bar
 ws_focused="#9FB5C9"       # focused workspace button (lotusBlue3)
