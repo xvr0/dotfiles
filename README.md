@@ -1,6 +1,6 @@
 # dotfiles
 
-Personal configs for i3, picom, Neovim, tmux, zsh, kitty, dunst, zathura and yazi,
+Personal configs for i3, picom, Neovim, tmux, bash (ble.sh), zsh, kitty, dunst, zathura and yazi,
 plus small scripts (`bin/`, `.scripts/`).
 
 - `./link.sh` symlinks everything into place (`--check` only reports)

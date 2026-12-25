@@ -14,11 +14,13 @@ BACKUP="$HOME/.dotfiles-backup/$(date +%Y%m%d-%H%M%S)"
 CHECK=0; [[ ${1:-} == --check ]] && CHECK=1
 bad=0
 
-# themectl and the i3/zsh configs use ~/dotfiles literally
+# themectl and the i3/shell configs use ~/dotfiles literally
 [[ $DOT == "$HOME/dotfiles" ]] || { echo "this repo has to live in ~/dotfiles (is: $DOT)" >&2; exit 1; }
 
 # <path in repo>  <path relative to ~>
 LINKS="
+.bashrc                         .bashrc
+.bash_profile                   .bash_profile
 .zshrc                          .zshrc
 .tmux.conf                      .tmux.conf
 .scripts                        .scripts

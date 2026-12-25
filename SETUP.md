@@ -3,7 +3,7 @@
 Written for a local coding agent (or a human) on the **PC**. The laptop is the
 reference: after this, pulling the repo should be all that is needed.
 
-Same on both: Arch, i3 on X11 (`startx`), kitty, tmux, zsh, nvim, yazi, zathura.
+Same on both: Arch, i3 on X11 (`startx`), kitty, tmux, bash (ble.sh), nvim, yazi, zathura.
 Different on the PC: NVIDIA GPU with CUDA, no battery, no internal (eDP) panel,
 other monitors/DPI.
 
@@ -67,7 +67,7 @@ pacman -T i3-wm i3blocks dunst libnotify picom feh kitty alacritty xdotool xclip
   xorg-xinit xorg-xrandr xorg-xrdb xorg-xset xorg-xmodmap \
   gsettings-desktop-schemas xdg-desktop-portal-gtk adwaita-fonts
 # terminal
-pacman -T zsh tmux fzf fd bat ripgrep chafa poppler trash-cli yazi zathura zathura-pdf-poppler \
+pacman -T bash-completion zsh tmux fzf fd bat ripgrep chafa poppler trash-cli yazi zathura zathura-pdf-poppler \
   github-cli mpv
 # nvim and what it calls
 pacman -T git gcc make cmake clang gdb nodejs npm unzip wget python-black verilator typst \
@@ -104,7 +104,11 @@ list with `pacman -Rsp`: on the laptop it would have removed the JDK along the w
 ## 5. Installed outside pacman
 
 ```sh
-# oh-my-zsh + plugins (KEEP_ZSHRC: leave the linked .zshrc alone)
+# ble.sh: autosuggestions + syntax highlighting for bash (.bashrc loads it from ~/.local)
+[ -f ~/.local/share/blesh/ble.sh ] || { d=$(mktemp -d) && git clone --recursive --depth 1 --shallow-submodules https://github.com/akinomyoga/ble.sh.git $d/ble.sh && make -C $d/ble.sh install PREFIX=$HOME/.local; }
+chsh -s /bin/bash   # login shell; back to zsh: chsh -s /usr/bin/zsh
+
+# oh-my-zsh + plugins, only for zsh (.zshrc is kept; the i3 scripts use zsh directly) (KEEP_ZSHRC: leave the linked .zshrc alone)
 [ -d ~/.oh-my-zsh ] || RUNZSH=no KEEP_ZSHRC=yes sh -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)"
 P=~/.oh-my-zsh/custom/plugins
 [ -d $P/zsh-autosuggestions ]     || git clone https://github.com/zsh-users/zsh-autosuggestions $P/zsh-autosuggestions
@@ -231,7 +235,7 @@ Check that the GPU is used (should say `CUDA` and take well under a second):
 ```sh
 ~/dotfiles/link.sh --check          # ok: everything in place
 i3 -C                               # no errors
-zsh -ic 'echo $THEME'               # theme name, no error messages
+bash -ic 'echo $THEME'              # theme name, no error messages
 nvim --headless +qa                 # no errors; then :checkhealth in nvim
 git -C ~/dotfiles status            # clean
 ```
