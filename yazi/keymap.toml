@@ -1,4 +1,5 @@
 [mgr]
 prepend_keymap = [
 	{ on = "p", run = "plugin bak-paste", desc = "Paste (back up existing file as .bak)" },
+	{ on = "<Enter>", run = "plugin enter-or-quit", desc = "Open file, or quit into the hovered directory" },
 ]
