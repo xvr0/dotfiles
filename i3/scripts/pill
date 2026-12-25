@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# pill <bg> <fg> [label]: print the first line of stdin as a rounded box for i3bar (pango markup).
+# i3bar only draws rectangles, so the round ends are Nerd Font half circles in the box color.
+# Usage in i3blocks:  command=<script> | ~/.config/i3/scripts/pill '#2A2A37' '#DCD7BA' ' '
+bg=$1 fg=$2 label=${3-}
+IFS= read -r text || exit 0          # no output (e.g. no battery): hide the block
+[[ -n $text ]] || exit 0
+printf '<span foreground="%s">\ue0b6</span><span background="%s" foreground="%s">%s%s </span><span foreground="%s">\ue0b4</span>\n' \
+    "$bg" "$bg" "$fg" "$label" "$text" "$bg"
