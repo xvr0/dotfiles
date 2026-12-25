@@ -24,7 +24,7 @@ return {
       require "plugins.configs.lualine"
     end,
   },
-  { "akinsho/bufferline.nvim", opts = require "plugins.configs.bufferline" },
+  { "akinsho/bufferline.nvim", opts = function() return require "plugins.configs.bufferline"() end },
   {
     "lewis6991/gitsigns.nvim",
     opts = {
