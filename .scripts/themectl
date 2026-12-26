@@ -11,6 +11,8 @@
 #
 # Layout (in ~/dotfiles/themes):
 #   palettes/<name>.sh    color palette, variables usable as {{var}} in templates
+#   local.sh              optional, this machine only (gitignored): overrides palette
+#                         variables, e.g. the wallpaper; see local.sh.example
 #   templates/*           rendered to $STATE/<file> with the palette filled in
 #   kitty/<name>.conf     full kitty color theme, copied to $STATE/kitty.conf
 #   brave/manifest.json   browser theme -> brave/theme/ (gitignored; #rrggbb colors are
@@ -48,14 +50,21 @@ render() { # render <template> <output>
     mv "$2.tmp" "$2"
 }
 
+load_palette() { # palette of $THEME, then the overrides of this machine
+    # shellcheck source=/dev/null
+    source "$THEMES_DIR/palettes/$THEME.sh"
+    # "|| true": a false [[ ]] && ... at the end of local.sh is not an error
+    # shellcheck source=/dev/null
+    if [[ -f $THEMES_DIR/local.sh ]]; then source "$THEMES_DIR/local.sh" || true; fi
+}
+
 apply() {
     THEME=$1
     local palette="$THEMES_DIR/palettes/$THEME.sh"
     [[ -f $palette ]] || { echo "themectl: unknown theme '$THEME' (available: $(list | xargs))" >&2; exit 1; }
 
     mkdir -p "$STATE"
-    # shellcheck source=/dev/null
-    source "$palette"
+    load_palette
     define_rgb
     stamp=$(date +%s)   # changes the bar's status_command, see templates/i3-colors.conf
     # optional in a palette: how solid the terminal background is (1.0 = opaque)
@@ -93,7 +102,7 @@ toggle_solid() {
     local opacity=1.0
     if [[ -e $STATE/solid ]]; then
         rm "$STATE/solid"
-        opacity=$(source "$THEMES_DIR/palettes/$(current).sh"; echo "${opacity:-1.0}")
+        opacity=$(unset opacity; THEME=$(current); load_palette; echo "${opacity:-1.0}")
     else
         touch "$STATE/solid"
     fi

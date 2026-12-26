@@ -1,0 +1,8 @@
+# Per-machine theme overrides. Copy to local.sh (gitignored), then: themectl apply
+# Sourced after the palette: any palette variable can be set here, and $THEME,
+# $bg, ... can be used.
+
+if [[ $THEME == kanagawa-dark ]]; then
+    wallpaper=$bg       # plain color; or an image: "$HOME/pictures/foo.jpg"
+    opacity=1.0         # solid kitty
+fi
