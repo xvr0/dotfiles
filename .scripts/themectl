@@ -6,7 +6,7 @@
 #   themectl <name>          switch to <name> (kanagawa-dark|-light, solarized-dark|-light)
 #   themectl toggle          switch between the dark and light variant
 #   themectl list            list available themes
-#   themectl solid           toggle: kitty fully opaque / the opacity of the theme (i3: mod+Shift+f)
+#   themectl solid           toggle: kitty and dunst fully opaque / the opacity of the theme (i3: mod+Shift+f)
 #   themectl apply           re-render the current theme (e.g. after editing a template)
 #
 # Layout (in ~/dotfiles/themes):
@@ -67,9 +67,7 @@ apply() {
     load_palette
     define_rgb
     stamp=$(date +%s)   # changes the bar's status_command, see templates/i3-colors.conf
-    # optional in a palette: how solid the terminal background is (1.0 = opaque)
-    opacity=${opacity:-1.0}
-    [[ -e $STATE/solid ]] && opacity=1.0   # themectl solid
+    set_opacity
     # dim text on the bar, which sits directly on the wallpaper
     bar_gray=${bar_gray:-$gray}
 
@@ -97,17 +95,26 @@ apply() {
     reload
 }
 
+set_opacity() {
+    # optional in a palette: how solid the background of the terminal and the
+    # notifications is (1.0 = opaque)
+    opacity=${opacity:-1.0}
+    if [[ -e $STATE/solid ]]; then opacity=1.0; fi   # themectl solid
+    # the same as two hex digits, for "#rrggbbaa" colors (dunst)
+    opacity_hex=$(LC_ALL=C awk -v o="$opacity" 'BEGIN { printf "%02X", o * 255 + 0.5 }')
+}
+
 toggle_solid() {
     # $STATE/solid exists = opaque; kept across theme switches and reboots
-    local opacity=1.0
-    if [[ -e $STATE/solid ]]; then
-        rm "$STATE/solid"
-        opacity=$(unset opacity; THEME=$(current); load_palette; echo "${opacity:-1.0}")
-    else
-        touch "$STATE/solid"
-    fi
+    if [[ -e $STATE/solid ]]; then rm "$STATE/solid"; else touch "$STATE/solid"; fi
+    unset opacity
+    THEME=$(current)
+    load_palette
+    set_opacity
     sed -i "s/^background_opacity .*/background_opacity $opacity/" "$STATE/kitty.conf"
     pkill -USR1 -x kitty 2>/dev/null || true
+    render "$THEMES_DIR/templates/dunst.conf" "$STATE/dunst.conf"
+    reload_dunst
 }
 
 define_rgb() {
@@ -171,6 +178,12 @@ apply_gtk() {
     fi
 }
 
+reload_dunst() {
+    if pgrep -x dunst >/dev/null; then
+        dunstctl reload 2>/dev/null || true
+    fi
+}
+
 reload() {
     # kitty re-reads its config on SIGUSR1
     pkill -USR1 -x kitty 2>/dev/null || true
@@ -185,10 +198,7 @@ reload() {
     if tmux info &>/dev/null; then
         tmux source-file "$HOME/.tmux.conf" 2>/dev/null || true
     fi
-    # dunst
-    if pgrep -x dunst >/dev/null; then
-        dunstctl reload 2>/dev/null || true
-    fi
+    reload_dunst
     # zathura: every open window re-reads its config over D-Bus
     busctl --user list --no-legend 2>/dev/null | awk '$1 ~ /^org\.pwmt\.zathura\.PID-/ {print $1}' |
         while read -r name; do

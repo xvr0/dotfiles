@@ -4,5 +4,5 @@
 
 if [[ $THEME == kanagawa-dark ]]; then
     wallpaper=$bg       # plain color; or an image: "$HOME/pictures/foo.jpg"
-    opacity=1.0         # solid kitty
+    opacity=1.0         # solid kitty and notifications
 fi
