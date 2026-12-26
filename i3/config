@@ -51,6 +51,8 @@ bindsym $mod+Shift+c reload
 bindsym $mod+Shift+r restart
 bindsym $mod+Shift+q kill
 bindsym $mod+Shift+d exec --no-startup-id $scripts/dpi-toggle.sh
+# focus: kitty windows solid <-> semitransparent (opacity of the theme)
+bindsym $mod+Shift+f exec --no-startup-id ~/.scripts/themectl solid
 bindsym $mod+F10     exec --no-startup-id $scripts/screen_toggle.sh
 # interrupts: timer (14:30, 25m) or battery limit (20%) -> floating alert with chime
 bindsym $mod+i       exec --no-startup-id $scripts/interrupt
@@ -307,7 +309,7 @@ for_window [class="(?i)zathura"] mark --add _znew, exec --no-startup-id $scripts
 
 exec --no-startup-id ~/.screenlayout/monitor.sh
 # wallpaper of the active theme (~/.scripts/themectl), falls back to the dark one
-exec --no-startup-id sh -c 'feh --no-fehbg --bg-scale ~/.local/state/theme/wallpaper.png || feh --no-fehbg --bg-scale ~/.wallpaper/mono.png'
+exec --no-startup-id sh -c 'feh --no-fehbg --bg-fill ~/.local/state/theme/wallpaper.png || feh --no-fehbg --bg-fill ~/.wallpaper/mono.png'
 exec_always --no-startup-id picom -b
 # right Ctrl -> F20 (unused) for the unicode picker; re-run by $mod+Shift+c after replugging a keyboard
 exec_always --no-startup-id xmodmap -e 'remove control = Control_R' -e 'keycode 105 = F20'

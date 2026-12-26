@@ -6,6 +6,7 @@
 #   themectl <name>          switch to <name> (kanagawa-dark|-light, solarized-dark|-light)
 #   themectl toggle          switch between the dark and light variant
 #   themectl list            list available themes
+#   themectl solid           toggle: kitty fully opaque / the opacity of the theme (i3: mod+Shift+f)
 #   themectl apply           re-render the current theme (e.g. after editing a template)
 #
 # Layout (in ~/dotfiles/themes):
@@ -56,11 +57,17 @@ apply() {
     # shellcheck source=/dev/null
     source "$palette"
     define_rgb
+    stamp=$(date +%s)   # changes the bar's status_command, see templates/i3-colors.conf
+    # optional in a palette: how solid the terminal background is (1.0 = opaque)
+    opacity=${opacity:-1.0}
+    [[ -e $STATE/solid ]] && opacity=1.0   # themectl solid
+    # dim text on the bar, which sits directly on the wallpaper
+    bar_gray=${bar_gray:-$gray}
 
     for tpl in "$THEMES_DIR"/templates/*; do
         render "$tpl" "$STATE/$(basename "$tpl")"
     done
-    cp "$THEMES_DIR/kitty/$THEME.conf" "$STATE/kitty.conf"
+    { cat "$THEMES_DIR/kitty/$THEME.conf"; printf '\nbackground_opacity %s\n' "$opacity"; } >"$STATE/kitty.conf"
     # Brave/Chromium theme: unpacked extension, load ~/dotfiles/themes/brave/theme once in
     # brave://extensions (developer mode -> "Load unpacked")
     mkdir -p "$THEMES_DIR/brave/theme"
@@ -81,6 +88,19 @@ apply() {
     reload
 }
 
+toggle_solid() {
+    # $STATE/solid exists = opaque; kept across theme switches and reboots
+    local opacity=1.0
+    if [[ -e $STATE/solid ]]; then
+        rm "$STATE/solid"
+        opacity=$(source "$THEMES_DIR/palettes/$(current).sh"; echo "${opacity:-1.0}")
+    else
+        touch "$STATE/solid"
+    fi
+    sed -i "s/^background_opacity .*/background_opacity $opacity/" "$STATE/kitty.conf"
+    pkill -USR1 -x kitty 2>/dev/null || true
+}
+
 define_rgb() {
     # for every #rrggbb palette color <var>, define <var>_rgb="r, g, b"
     local v hex
@@ -93,6 +113,10 @@ define_rgb() {
 
 make_wallpaper() {
     # palette: wallpaper="#rrggbb" (solid color) or wallpaper="/path/to/image"
+    if [[ -n ${wallpaper:-} && $wallpaper != \#* && ! -f ${wallpaper/#\~/$HOME} ]]; then
+        echo "themectl: wallpaper $wallpaper not found, using the background color" >&2
+        wallpaper=$bg
+    fi
     if [[ ${wallpaper:-} == \#* ]]; then
         magick -size 64x64 "xc:$wallpaper" "$STATE/wallpaper.png"
     elif [[ -n ${wallpaper:-} ]]; then
@@ -146,7 +170,7 @@ reload() {
     # i3 + bar (restarts i3blocks with the new config)
     if [[ -n ${DISPLAY:-} ]] && pgrep -x i3 >/dev/null; then
         i3-msg -q reload || true
-        [[ -f $STATE/wallpaper.png ]] && feh --no-fehbg --bg-scale "$STATE/wallpaper.png" || true
+        [[ -f $STATE/wallpaper.png ]] && feh --no-fehbg --bg-fill "$STATE/wallpaper.png" || true
     fi
     # tmux status line
     if tmux info &>/dev/null; then
@@ -168,6 +192,7 @@ case "${1:-}" in
     "")       current ;;
     list|ls)  list ;;
     apply)    apply "$(current)" ;;
+    solid)    toggle_solid ;;
     toggle)
         cur=$(current)
         case $cur in
@@ -175,6 +200,6 @@ case "${1:-}" in
             *-light) apply "${cur%-light}-dark" ;;
             *) echo "themectl: don't know how to toggle '$cur'" >&2; exit 1 ;;
         esac ;;
-    -h|--help) sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//' ;;
+    -h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//' ;;
     *)        apply "$1" ;;
 esac

@@ -270,6 +270,6 @@ fi
 
 # ---------- tidy up the desktop ----------
 # redraw the wallpaper of the active theme for the new layout
-{ feh --no-fehbg --bg-scale "${XDG_STATE_HOME:-$HOME/.local/state}/theme/wallpaper.png" || { [[ -x $HOME/.fehbg ]] && "$HOME/.fehbg"; }; } >/dev/null 2>&1 &
+{ feh --no-fehbg --bg-fill "${XDG_STATE_HOME:-$HOME/.local/state}/theme/wallpaper.png" || { [[ -x $HOME/.fehbg ]] && "$HOME/.fehbg"; }; } >/dev/null 2>&1 &
 
 notify "Display" "$DESC"

@@ -29,7 +29,9 @@ violet_soft="#2A2A37"
 on_violet_soft="#DCD7BA"
 
 # desktop: a color (#rrggbb, rendered as a solid wallpaper) or a path to an image
-wallpaper="#1F1F28"
+wallpaper="$THEMES_DIR/testwallpaper.jpg"   # plain: "#1F1F28"
+opacity=0.85            # terminal background (kitty and all in it), 1.0 = solid; picom blurs behind it
+bar_gray="#A6A69C"      # dim bar text, lighter than gray to be readable on the wallpaper
 border_focused="#957FB8"
 
 # tmux: active pane border, copy-mode selection
