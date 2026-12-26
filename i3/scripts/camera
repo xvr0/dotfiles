@@ -1,0 +1,36 @@
+#!/bin/zsh
+# Webcam photo: live preview in mpv, then the same prompt as screenshot
+# (Enter = clipboard, Tab = default path, a path = save there, Esc = discard).
+#   usage:  camera [device]       default: first color camera
+#   keys:   Space                 take the picture
+#           1-9                   take it after that many seconds
+#           Esc                   stop the countdown / close
+# Keys and countdown live in camera.lua. Needs mpv and v4l-utils.
+
+self=${0:A}
+
+# skip loopback devices, infrared cameras and metadata nodes (no MJPG)
+dev=$1
+if [[ -z $dev ]]; then
+    for d in /dev/video*(Nn); do
+        name=$(</sys/class/video4linux/${d:t}/name)
+        [[ $name == *(Loopback|IR )* ]] && continue
+        v4l2-ctl -d $d --list-formats 2>/dev/null | grep -q MJPG || continue
+        dev=$d; break
+    done
+fi
+[[ -n $dev ]] || { notify-send -u critical "Camera" "no camera found"; exit 1 }
+
+tmp=$(mktemp -d)
+trap 'rm -rf $tmp' EXIT
+img=$tmp/photo.png
+
+mpv --no-config --no-input-default-bindings --no-osc --no-audio --really-quiet \
+    --title=camera --autofit=60% --profile=low-latency --untimed \
+    --demuxer-lavf-o=input_format=mjpeg,video_size=1280x720 \
+    --script=${self:h}/camera.lua --script-opts=camera-out=$img \
+    av://v4l2:$dev ||
+    { notify-send -u critical "Camera" "could not open $dev (in use?)"; exit 1 }
+
+[[ -s $img ]] || exit 0   # closed without a picture
+${self:h}/screenshot --image $img photo

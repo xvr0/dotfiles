@@ -2,14 +2,18 @@
 # Screenshot: grab the screen, then ask in a small floating kitty where it goes.
 #   usage:  screenshot            whole screen
 #           screenshot --select   drag a region / click a window
+#           screenshot --image FILE LABEL   only the prompt, for a finished
+#                                 picture (used by camera); FILE is not removed
 #   prompt: Enter on empty        copy to the clipboard
 #           Tab on empty          fill in the default path (then Tab completes paths)
 #           a path                save there: ~ works, relative = from ~,
 #                                 no extension -> .png, folder -> default name in it
 #           Esc / Ctrl+C          discard
 
+label=screenshot
+[[ $1 == (--ask|--image) ]] && label=${3:-$label}
 default_dir='~'
-default_name="$(date +%Y-%m-%d-%T)-screenshot.png"
+default_name="$(date +%Y-%m-%d-%T)-$label.png"
 
 # --- inside the kitty window: read the target, write it to $2 ---------------
 if [[ $1 == --ask ]]; then
@@ -24,7 +28,7 @@ if [[ $1 == --ask ]]; then
     bindkey '^I' fill-or-complete
     bindkey '^[' cancel
 
-    print -P '%Bscreenshot%b  %F{8}enter: clipboard · tab: default path · esc: discard%f'
+    print -P "%B$label%b  %F{8}enter: clipboard · tab: default path · esc: discard%f"
     while true; do
         target=
         vared -p '%F{4}save to:%f ' target || exit   # esc: $out stays empty
@@ -45,23 +49,27 @@ if [[ $1 == --ask ]]; then
 fi
 
 # --- grab first, so the prompt window is not in the picture -----------------
-img=$(mktemp --suffix=.png)
 out=$(mktemp)
-trap 'rm -f $img $out' EXIT
+if [[ $1 == --image ]]; then
+    img=$2
+    trap 'rm -f $out' EXIT
+else
+    img=$(mktemp --suffix=.png)
+    trap 'rm -f $img $out' EXIT
+    scrot -o ${1:+--select} $img 2>/dev/null || exit 0   # Esc during --select
+fi
 
-scrot -o ${1:+--select} $img 2>/dev/null || exit 0   # Esc during --select
-
-kitty --title screenshot-prompt -o remember_window_size=no zsh -f $0 --ask $out
+kitty --title screenshot-prompt -o remember_window_size=no zsh -f $0 --ask $out $label
 
 IFS=$'\t' read -r action target < $out
 case $action in
     clip)
         xclip -selection clipboard -t image/png -i $img
-        notify-send -i $img "Screenshot" "copied to clipboard" ;;
+        notify-send -i $img "${(C)label}" "copied to clipboard" ;;
     save)
         if mkdir -p ${target:h} && cp $img $target; then
-            notify-send -i $target "Screenshot" "saved to ${target/#$HOME/\~}"
+            notify-send -i $target "${(C)label}" "saved to ${target/#$HOME/\~}"
         else
-            notify-send -u critical "Screenshot" "could not save to $target"
+            notify-send -u critical "${(C)label}" "could not save to $target"
         fi ;;
 esac

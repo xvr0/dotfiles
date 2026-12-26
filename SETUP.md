@@ -63,7 +63,7 @@ They are intentionally not links: `themectl` rewrites the former, the latter is 
 ```sh
 # desktop
 pacman -T i3-wm i3blocks dunst libnotify picom feh kitty alacritty xdotool xclip jq bc \
-  scrot screenkey imagemagick brightnessctl libpulse lm_sensors networkmanager \
+  scrot v4l-utils screenkey imagemagick brightnessctl libpulse lm_sensors networkmanager \
   xorg-xinit xorg-xrandr xorg-xrdb xorg-xset xorg-xmodmap \
   gsettings-desktop-schemas xdg-desktop-portal-gtk adwaita-fonts
 # terminal

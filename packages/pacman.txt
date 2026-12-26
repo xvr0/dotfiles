@@ -135,6 +135,7 @@ ttf-linux-libertine
 typst
 unzip
 usbutils
+v4l-utils
 verilator
 vim
 wget

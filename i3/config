@@ -104,6 +104,8 @@ bindsym $mod+Shift+x exec --no-startup-id $scripts/path-picker dir --name
 # screenshot, then a prompt: Enter = clipboard, Tab = default path, type a path = save there; +Shift: select a region/window
 bindsym Print        exec --no-startup-id $scripts/screenshot
 bindsym --release Shift+Print exec --no-startup-id $scripts/screenshot --select
+# webcam photo (notes, sketches): Space = shoot, 1-9 = countdown in seconds, Esc = cancel; then the same prompt
+bindsym $mod+Print   exec --no-startup-id $scripts/camera
 
 ######################################
 # keybindings: media & function keys #
@@ -277,6 +279,7 @@ for_window [class="MATLAB R2024b - academic use" title="Figure.*"] floating enab
 for_window [title="fzf-menu"]  floating enable, resize set 30ppt 30ppt, move position center
 for_window [title="^unicode-picker$"] floating enable, resize set 25ppt 35ppt, move position center
 for_window [title="^screenshot-prompt$"] floating enable, resize set 40ppt 12ppt, move position center
+for_window [title="^camera$" class="^mpv$"] floating enable, move position center
 for_window [title="^interrupt-prompt$"] floating enable, resize set 45ppt 30ppt, move position center
 for_window [title="^interrupt-alert$"] floating enable, sticky enable, resize set 40ppt 25ppt, move position center, focus
 for_window [title="^quick-search$"] floating enable, resize set 60ppt 60ppt, move position center
