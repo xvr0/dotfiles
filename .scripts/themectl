@@ -6,7 +6,7 @@
 #   themectl <name>          switch to <name> (kanagawa-dark|-light, solarized-dark|-light)
 #   themectl toggle          switch between the dark and light variant
 #   themectl list            list available themes
-#   themectl solid           toggle: kitty and dunst fully opaque / the opacity of the theme (i3: mod+Shift+f)
+#   themectl solid           toggle: kitty, dunst and Brave's tab bar fully opaque / the opacity of the theme (i3: mod+Shift+f)
 #   themectl apply           re-render the current theme (e.g. after editing a template)
 #
 # Layout (in ~/dotfiles/themes):
@@ -17,6 +17,7 @@
 #   kitty/<name>.conf     full kitty color theme, copied to $STATE/kitty.conf
 #   brave/manifest.json   browser theme -> brave/theme/ (gitignored; #rrggbb colors are
 #                         also available as {{var_rgb}} = "r, g, b")
+#   picom/brave-tabs.glsl shader for Brave's tab bar -> ~/dotfiles/picom/ (gitignored)
 #
 # The chosen theme is stored in $STATE/current; the shell exports it as $THEME.
 #
@@ -88,6 +89,7 @@ apply() {
     # Advanced -> Import Settings (it keeps its settings inside the browser)
     darkreader_mode=1; [[ ${variant:-} == light ]] && darkreader_mode=0
     render "$THEMES_DIR/darkreader/settings.json" "$THEMES_DIR/brave/theme/darkreader.json"
+    render_brave_tabs
     make_wallpaper
     apply_gtk
     echo "$THEME" >"$STATE/current"
@@ -115,6 +117,19 @@ toggle_solid() {
     pkill -USR1 -x kitty 2>/dev/null || true
     render "$THEMES_DIR/templates/dunst.conf" "$STATE/dunst.conf"
     reload_dunst
+    define_rgb
+    render_brave_tabs
+}
+
+render_brave_tabs() {
+    # semitransparent tab bar: a picom shader (needs $opacity and the _rgb colors)
+    local out="$HOME/dotfiles/picom/brave-tabs.glsl" old brave_tabs_height=41
+    # Brave runs at scale 2 on the laptop, see $mod+w in the i3 config
+    if compgen -G '/sys/class/drm/card*-eDP-*' >/dev/null; then brave_tabs_height=82; fi
+    old=$(cat "$out" 2>/dev/null || true)
+    render "$THEMES_DIR/picom/brave-tabs.glsl" "$out"
+    # picom reads shaders only when it starts; SIGUSR1 = restart in place
+    if [[ $old != "$(cat "$out")" ]]; then pkill -USR1 -x picom 2>/dev/null || true; fi
 }
 
 define_rgb() {
@@ -219,6 +234,6 @@ case "${1:-}" in
             *-light) apply "${cur%-light}-dark" ;;
             *) echo "themectl: don't know how to toggle '$cur'" >&2; exit 1 ;;
         esac ;;
-    -h|--help) sed -n '2,21p' "$0" | sed 's/^# \{0,1\}//' ;;
+    -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//' ;;
     *)        apply "$1" ;;
 esac
