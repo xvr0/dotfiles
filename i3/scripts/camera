@@ -5,11 +5,12 @@
 #           camera --phone        rear camera of the phone over USB: scrcpy sends it to
 #                                 the v4l2loopback device with card_label=phone
 #   keys:   Space                 take the picture
+#           s                     take it and clean it up with sketch-clean (light, grid, crop)
 #           1-9                   take it after that many seconds
 #           r                     rotate by 90 degrees
 #           Esc                   stop the countdown / close
 # Keys and countdown live in camera.lua. Needs mpv and v4l-utils;
-# --phone also scrcpy, v4l2loopback and USB debugging allowed on the phone.
+# s also python-opencv; --phone also scrcpy, v4l2loopback and USB debugging allowed on the phone.
 
 self=${0:A}
 # bigger sizes (4000x3000) work, but decoding cannot keep up and the preview lags
@@ -78,4 +79,12 @@ wait $mpv || die "could not open $dev (in use?)"
 kill $cam 2>/dev/null   # camera off while the prompt is open
 
 [[ -s $img ]] || exit 0   # closed without a picture
-${self:h}/screenshot --image $img photo
+label=photo
+if [[ -e $img.sketch ]]; then
+    if err=$(${self:h}/sketch-clean $img $tmp/sketch.png 2>&1); then
+        img=$tmp/sketch.png label=sketch
+    else
+        notify-send "Camera" "${${err##*$'\n'}:-sketch-clean failed}: using the photo as it is"
+    fi
+fi
+${self:h}/screenshot --image $img $label

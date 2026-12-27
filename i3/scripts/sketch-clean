@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Clean up a photo of a sketch: even light, no desk, printed grid faded, cropped to the ink.
+
+  usage:  sketch-clean [--no-grid] [--debug DIR] IN OUT
+
+  --no-grid     remove the grid completely; small thin strokes can get lost with it
+  --debug DIR   write the masks of the single steps to DIR
+
+Meant for feeding sketches to an AI agent: small file, strokes in their original
+color on white. Needs python-opencv.
+"""
+import sys
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+WORK = 1920         # long side while processing; the sizes below are for this
+MAX_OUT = 1500      # long side of the result
+FAINT = 28          # darkness (0-255) from which something counts as a mark
+GRID_LEN = 360      # printed lines are straight for at least this long
+GRID_SPAN = 0.55    # ... and cross at least this much of the picture's short side
+GRID_MIN = 0.015    # less of the page than this in long lines: blank paper
+MIN_INK = 40        # smaller specks (pixels) are dropped
+MARGIN = 80         # border around the ink
+NEAR = 60           # unsure strokes this close to ink are not cropped off
+FADE = 0.3          # opacity of the grid and everything else that is probably not ink
+
+
+def ellipse(d):
+    return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (d, d))
+
+
+def page_mask(img):
+    """Paper = the largest bright area. Blue channel: wood and skin are dark there."""
+    blue = cv2.medianBlur(img[..., 0], 31)
+    t, m = cv2.threshold(blue, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    full = np.full(blue.shape, 255, np.uint8)
+    if (m == 0).all() or (m > 0).all() or blue[m == 0].mean() > 0.55 * blue[m > 0].mean():
+        return full     # only paper (and soft shadows) in the picture
+    contours, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    page = np.zeros_like(full)
+    cv2.drawContours(page, [max(contours, key=cv2.contourArea)], -1, 255, -1)
+    # the picture's own border is no paper edge: do not cut there
+    page = cv2.copyMakeBorder(page, 1, 1, 1, 1, cv2.BORDER_REPLICATE)
+    return cv2.erode(page, ellipse(25), borderValue=255)[1:-1, 1:-1]
+
+
+def even_light(img, page):
+    """Divide every channel by the local paper color."""
+    img = img.copy()
+    img[page == 0] = np.median(img[page > 0], axis=0)
+    h, w = img.shape[:2]
+    bg = cv2.resize(cv2.medianBlur(img, 5), (w // 4, h // 4), interpolation=cv2.INTER_AREA)
+    bg = cv2.GaussianBlur(cv2.dilate(bg, ellipse(9)), (0, 0), 5)
+    bg = cv2.resize(bg, (w, h), interpolation=cv2.INTER_LINEAR).astype(np.float32)
+    out = np.clip(img / np.maximum(bg, 1) * 255, 0, 255)
+    paper = np.median(out[page > 0], axis=0)
+    out = np.clip(out / paper * 255, 0, 255).astype(np.uint8)
+    out[page == 0] = 255
+    return out
+
+
+def grid_lines(marks):
+    """Long straight lines in the two directions of the grid that cross most of the page
+    (at 1/4 size: fast)."""
+    h, w = marks.shape
+    small = cv2.resize(cv2.dilate(marks, ellipse(3)), (w // 4, h // 4), interpolation=cv2.INTER_AREA)
+    small = cv2.dilate(np.where(small > 80, 255, 0).astype(np.uint8), np.ones((2, 2), np.uint8))
+    n, step = GRID_LEN // 4, 1.5
+    found = []
+    for a in np.radians(np.arange(0, 180, step)):
+        k = np.zeros((n, n), np.uint8)
+        d = np.array([np.cos(a), np.sin(a)]) * n / 2
+        cv2.line(k, tuple(int(v) for v in n / 2 - d), tuple(int(v) for v in n / 2 + d), 1)
+        found.append(cv2.morphologyEx(small, cv2.MORPH_OPEN, k))
+    # lines per direction, +-12 degrees (perspective, curved paper)
+    r = int(12 / step)
+    count = np.array([(f > 0).sum() for f in found], float)
+    count = sum(np.roll(count, i) for i in range(-r, r + 1))
+    quarter = len(found) // 2
+    main = int(np.argmax(count + np.roll(count, -quarter)))
+    lines = np.zeros_like(small)
+    for m in (main, main + quarter):
+        group = np.zeros_like(small)
+        for i in range(m - r, m + r + 1):
+            group |= found[i % len(found)]
+        cnt, label, stats, _ = cv2.connectedComponentsWithStats(group, connectivity=8)
+        extent = np.hypot(stats[:, cv2.CC_STAT_WIDTH], stats[:, cv2.CC_STAT_HEIGHT])
+        keep = extent > GRID_SPAN * min(small.shape)
+        keep[0] = False
+        lines[keep[label]] = 255
+    return cv2.resize(lines, (w, h), interpolation=cv2.INTER_NEAREST)
+
+
+def find_ink(clean, page):
+    dark = 255 - cv2.GaussianBlur(clean, (3, 3), 0).mean(axis=2)
+    marks = np.where(dark > FAINT, 255, 0).astype(np.uint8)
+    lines = grid_lines(marks)
+    on_line = (lines > 0) & (marks > 0)
+    grid = on_line.sum() > GRID_MIN * (page > 0).sum()
+    if grid:
+        # how dark the grid is around here (it varies with light and focus)
+        on = on_line.astype(np.float32)
+        blur = lambda i: cv2.blur(i, (181, 181)) + 1e-4
+        local = blur(on * np.minimum(dark, 1.4 * np.median(dark[on_line])).astype(np.float32)) / blur(on)
+        near = cv2.dilate(lines, ellipse(9)) > 0
+        strong = dark > local * 1.35 + 18
+        certain = dark > local * 1.6 + 30     # never grid, even on its lines
+        ink = (dark > local * 1.15 + 8) | ((marks > 0) & ~near)
+    else:
+        near = np.zeros(dark.shape, bool)
+        strong = dark > 2 * FAINT
+        ink = marks > 0
+    ink = cv2.morphologyEx(ink.astype(np.uint8), cv2.MORPH_CLOSE, ellipse(5))
+    n, label, stats, _ = cv2.connectedComponentsWithStats(ink, connectivity=8)
+    area = stats[:, cv2.CC_STAT_AREA]
+    core = np.bincount(label[strong & (ink > 0)], minlength=n)
+    off = np.bincount(label[~near & (ink > 0)], minlength=n)
+    keep = (area >= MIN_INK) & (core >= 0.15 * area)
+    # shadows and curled paper along the edge of the page
+    edge = cv2.dilate(255 - page, ellipse(15)) > 0
+    keep &= np.bincount(label[edge], minlength=n) < 0.1 * area
+    if grid:
+        # leftovers of the grid lie on its lines completely; ink leaves them somewhere,
+        # or at least is close to ink that does
+        bold = np.bincount(label[certain & (ink > 0)], minlength=n)
+        sure = keep & ((off >= 0.2 * area) | (bold >= 0.25 * area))
+        sure[0] = False
+        around = cv2.dilate(sure[label].astype(np.uint8), ellipse(41)) > 0
+        keep &= sure | (np.bincount(label[around], minlength=n) > 0)
+    keep[0] = False
+    ink = keep[label].astype(np.uint8) * 255
+    # for the crop: also what may be ink, i.e. is not on the grid, and close to ink
+    maybe = cv2.morphologyEx(((marks > 0) & ~near & ~edge).astype(np.uint8), cv2.MORPH_OPEN, ellipse(3))
+    n, label, stats, _ = cv2.connectedComponentsWithStats(maybe, connectivity=8)
+    big = stats[:, cv2.CC_STAT_AREA] >= 4 * MIN_INK
+    big[0] = False
+    crop = ink
+    for _ in range(3):
+        around = cv2.blur(crop, (2 * NEAR + 1, 2 * NEAR + 1), borderType=cv2.BORDER_CONSTANT) > 0
+        reach = big & (np.bincount(label[around], minlength=n) > 0)
+        crop = ink | reach[label].astype(np.uint8) * 255
+    return ink, lines, crop
+
+
+def clean_sketch(img, fade=FADE, debug=None):
+    s = WORK / max(img.shape[:2])
+    img = cv2.resize(img, None, fx=s, fy=s, interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_CUBIC)
+    page = page_mask(img)
+    light = even_light(img, page)
+    ink, lines, crop = find_ink(light, page)
+    if debug:
+        for name, i in (("page", page), ("light", light), ("lines", lines), ("ink", ink)):
+            cv2.imwrite(str(Path(debug) / f"{name}.png"), i)
+    if not ink.any():
+        return None
+    # strokes in their own color, darker, with a soft edge, on white
+    alpha = (cv2.GaussianBlur(cv2.dilate(ink, ellipse(3)), (3, 3), 0) / 255.0)[..., None]
+    alpha = fade + (1 - fade) * alpha
+    color = 255 * (light / 255.0) ** 1.8
+    color[light.mean(axis=2) > 255 - FAINT] = 255     # plain paper: no texture, small file
+    out = (color * alpha + 255 * (1 - alpha)).astype(np.uint8)
+    x, y, w, h = cv2.boundingRect(crop)
+    out = out[max(0, y - MARGIN):y + h + MARGIN, max(0, x - MARGIN):x + w + MARGIN]
+    s = MAX_OUT / max(out.shape[:2])
+    return cv2.resize(out, None, fx=s, fy=s, interpolation=cv2.INTER_AREA) if s < 1 else out
+
+
+def main():
+    args = sys.argv[1:]
+    debug = args.pop(args.index("--debug") + 1) if "--debug" in args[:-1] else None
+    fade = 0 if "--no-grid" in args else FADE
+    args = [a for a in args if a not in ("--debug", "--no-grid")]
+    if len(args) != 2:
+        sys.exit(__doc__)
+    img = cv2.imread(args[0])
+    if img is None:
+        sys.exit(f"sketch-clean: cannot read {args[0]}")
+    out = clean_sketch(img, fade, debug)
+    if out is None:
+        sys.exit("sketch-clean: no ink found")
+    if not cv2.imwrite(args[1], out, [cv2.IMWRITE_PNG_COMPRESSION, 9]):
+        sys.exit(f"sketch-clean: cannot write {args[1]}")
+
+
+if __name__ == "__main__":
+    main()

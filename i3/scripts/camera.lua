@@ -1,4 +1,4 @@
--- Keys for i3/scripts/camera: Space shoots, 1-9 count down first, r rotates, Esc cancels.
+-- Keys for i3/scripts/camera: Space shoots, s shoots a sketch (cleaned up afterwards), 1-9 count down first, r rotates, Esc cancels.
 local out = mp.get_opt("camera-out")
 local overlay = mp.create_osd_overlay("ass-events")
 local measure = mp.create_osd_overlay("ass-events")
@@ -42,9 +42,10 @@ local function show(text, align, size)
     end
     layout()
     -- narrow window (upright phone picture): shrink the text until the pill fits
-    if box and box.x0 then
-        local fit = 0.94 * res_x / (box.x1 - box.x0 + size * 1.4)
-        if fit < 1 then size = size * fit; layout() end
+    -- (in steps: the measured box ends at the window edge)
+    while box and box.x0 and size > 8 and box.x1 - box.x0 + size * 1.4 > 0.94 * res_x do
+        size = size * 0.95
+        layout()
     end
     overlay.res_x, overlay.res_y = res_x, res_y
     local pill = ""
@@ -70,7 +71,7 @@ end
 
 local function hint()
     local function key(k, what) return color("blue") .. k .. " " .. color("fg") .. what end
-    show(key("space", "shoot") .. "   " .. key("1-9", "countdown") .. "   " .. key("r", "rotate") .. "   " .. key("esc", "close"), 2, hint_size)
+    show(key("space", "photo") .. "   " .. key("s", "sketch") .. "   " .. key("1-9", "countdown") .. "   " .. key("r", "rotate") .. "   " .. key("esc", "close"), 2, hint_size)
 end
 
 local function stop()
@@ -101,6 +102,12 @@ local function countdown(left)
 end
 
 mp.add_forced_key_binding("SPACE", "shoot", shoot)
+mp.add_forced_key_binding("s", "sketch", function()
+    -- tells the camera script to run sketch-clean on the picture
+    local mark = io.open(out .. ".sketch", "w")
+    if mark then mark:close() end
+    shoot()
+end)
 for n = 1, 9 do
     mp.add_forced_key_binding(tostring(n), "countdown" .. n, function() countdown(n) end)
     mp.add_forced_key_binding("KP" .. n, "countdown-kp" .. n, function() countdown(n) end)

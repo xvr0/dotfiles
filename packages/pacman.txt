@@ -94,6 +94,7 @@ pyright
 python-black
 python-matplotlib
 python-numba
+python-opencv
 python-pip
 python-pipx
 python-pygame

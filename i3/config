@@ -106,7 +106,7 @@ bindsym $mod+Shift+x exec --no-startup-id $scripts/path-picker dir --name
 # screenshot, then a prompt: Enter = clipboard, Tab = default path, type a path = save there; +Shift: select a region/window
 bindsym Print        exec --no-startup-id $scripts/screenshot
 bindsym --release Shift+Print exec --no-startup-id $scripts/screenshot --select
-# photo with the phone over USB (notes, sketches): Space = shoot, 1-9 = countdown in seconds, r = rotate, Esc = cancel;
+# photo with the phone over USB (notes, sketches): Space = photo, s = cleaned-up sketch, 1-9 = countdown in seconds, r = rotate, Esc = cancel;
 # then the same prompt. Without --phone: laptop webcam
 bindsym $mod+Print   exec --no-startup-id $scripts/camera --phone
 
