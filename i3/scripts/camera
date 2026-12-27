@@ -1,7 +1,10 @@
 #!/bin/zsh
 # Webcam photo: live preview in mpv, then the same prompt as screenshot
 # (Enter = clipboard, Tab = default path, a path = save there, Esc = discard).
-#   usage:  camera [device]       default: first color camera
+#   usage:  camera                this machine's default: the phone on the laptop (eDP panel),
+#                                 the webcam on the PC
+#           camera --other        the other one
+#           camera --webcam [dev] webcam; default: first color camera
 #           camera --phone        rear camera of the phone over USB: scrcpy sends it to
 #                                 the v4l2loopback device with card_label=phone
 #   keys:   Space                 take the picture
@@ -18,8 +21,16 @@ phone_size=1920x1440 phone_bitrate=20M
 
 die() { notify-send -u critical "Camera" "$1"; print -u2 -- "camera: $1"; exit 1 }
 
+edp=(/sys/class/drm/card*-eDP-*(N)); laptop=${edp:+1}
 phone=
-[[ $1 == --phone ]] && { phone=1; shift }
+case $1 in
+    --phone)  phone=1; shift ;;
+    --webcam) shift ;;
+    --other)  [[ -z $laptop ]] && phone=1; shift ;;
+    /dev/*)   ;;
+    '')       phone=$laptop ;;
+    *)        die "unknown option: $1" ;;
+esac
 
 # skip loopback devices, infrared cameras and metadata nodes (no MJPG)
 dev=$1
@@ -49,7 +60,10 @@ trap 'kill $cam $mpv 2>/dev/null; rm -rf $tmp' EXIT
 trap 'exit 1' INT TERM
 img=$tmp/photo.png
 
-input=(--demuxer-lavf-o=input_format=mjpeg,video_size=1280x720)
+# webcam: the largest MJPG size it offers (notes need the resolution)
+size=$(v4l2-ctl -d $dev --list-formats-ext 2>/dev/null |
+    awk '/MJPG/ {m=1; next} /\[[0-9]+\]:/ {m=0} m && /Size: Discrete/ {split($3, a, "x"); if (a[1]*a[2] > best) {best=a[1]*a[2]; s=$3}} END {print s}')
+input=(--demuxer-lavf-o=input_format=mjpeg,video_size=${size:-1280x720})
 if [[ -n $phone ]]; then
     input=(--video-rotate=90)   # phone held upright
     scrcpy --video-source=camera --camera-facing=back --camera-size=$phone_size \
