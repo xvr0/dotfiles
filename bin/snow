@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""snow - let it snow in the terminal. Any key quits.
+
+usage: snow [-d DENSITY] [-s SPEED] [-w WIND] [-n]
+"""
+import argparse
+import math
+import os
+import random
+import select
+import shutil
+import signal
+import sys
+import termios
+import time
+import tty
+
+FPS = 10
+# far to near: characters, rows per second, color
+LAYERS = [
+    ("·.", 1.2, "\033[38;5;242m"),
+    ("•*", 2.2, "\033[38;5;250m"),
+    ("❄❅❆", 3.5, "\033[38;5;231m"),
+]
+PILE = " ▁▂▃▄▅▆▇█"
+PILE_COLOR = "\033[38;5;255m"
+
+
+class Flake:
+    def __init__(self, w, h, anywhere=False):
+        self.layer = random.choices(range(3), (5, 3, 2))[0]
+        chars, speed, self.color = LAYERS[self.layer]
+        self.char = random.choice(chars)
+        self.speed = speed * random.uniform(0.8, 1.2)
+        self.x = random.uniform(0, w)
+        self.y = random.uniform(0, h) if anywhere else random.uniform(-3, 0)
+        self.phase = random.uniform(0, math.tau)
+
+
+def settle(pile, col, limit):
+    """Add snow at col, sliding to a lower neighbour so that no towers form."""
+    w = len(pile)
+    near = [c for c in (col - 1, col, col + 1) if 0 <= c < w]
+    random.shuffle(near)
+    col = min(near, key=lambda c: pile[c])
+    pile[col] = min(pile[col] + 2, limit)
+
+
+def frame(flakes, pile, w, h):
+    cells = {}
+    for f in sorted(flakes, key=lambda f: f.layer):
+        if 0 <= f.y < h:
+            cells[int(f.y), int(f.x) % w] = f.color + f.char
+    for x, level in enumerate(pile):
+        full, part = divmod(int(level), 8)
+        for i in range(full):
+            cells[h - 1 - i, x] = PILE_COLOR + "█"
+        if part:
+            cells[h - 1 - full, x] = PILE_COLOR + PILE[part]
+    rows = []
+    for y in range(h):
+        row = "".join(cells.get((y, x), " ") for x in range(w))
+        rows.append(f"\033[{y + 1};1H{row}")
+    # synchronized update: the terminal shows the frame in one go, no flicker
+    return "\033[?2026h" + "".join(rows) + "\033[0m\033[?2026l"
+
+
+def run(args, fd):
+    size = None
+    last = start = time.monotonic()
+    while True:
+        now = time.monotonic()
+        dt, last = min(now - last, 0.2), now
+        new_size = tuple(shutil.get_terminal_size())
+        if new_size != size:
+            size = w, h = new_size
+            flakes = [Flake(w, h, True) for _ in range(int(w * h * 0.03 * args.density))]
+            pile = [0.0] * w
+        gust = args.wind + 1.5 * math.sin((now - start) * 0.25)
+        for i, f in enumerate(flakes):
+            f.y += f.speed * args.speed * dt
+            f.x = (f.x + (gust * f.speed / 5 + math.sin(now * 0.8 + f.phase)) * dt) % w
+            col = int(f.x) % w
+            if f.y >= h - (0 if args.no_pile else pile[col] / 8):
+                if not args.no_pile and f.layer:
+                    settle(pile, col, h * 8 // 4)
+                flakes[i] = Flake(w, h)
+        # melt slowly, so that the pile never just fills up
+        pile = [max(0.0, p - 0.05 * dt * p / 8) for p in pile]
+        sys.stdout.write(frame(flakes, pile, w, h))
+        sys.stdout.flush()
+        if select.select([fd], [], [], max(0, 1 / FPS - (time.monotonic() - now)))[0]:
+            os.read(fd, 1024)
+            return
+
+
+def main():
+    p = argparse.ArgumentParser(description="Let it snow in the terminal. Any key quits.")
+    p.add_argument("-d", "--density", type=float, default=1, help="amount of snow (default 1)")
+    p.add_argument("-s", "--speed", type=float, default=1, help="fall speed (default 1)")
+    p.add_argument("-w", "--wind", type=float, default=0, help="wind, negative blows left (default 0)")
+    p.add_argument("-n", "--no-pile", action="store_true", help="don't pile up at the bottom")
+    args = p.parse_args()
+    if not (sys.stdin.isatty() and sys.stdout.isatty()):
+        sys.exit("snow: needs a terminal")
+
+    fd = sys.stdin.fileno()
+    old = termios.tcgetattr(fd)
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    signal.signal(signal.SIGHUP, lambda *_: sys.exit(0))
+    try:
+        tty.setcbreak(fd)
+        # alternate screen, hidden cursor, no line wrap
+        sys.stdout.write("\033[?1049h\033[?25l\033[?7l")
+        run(args, fd)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        sys.stdout.write("\033[0m\033[?7h\033[?25h\033[?1049l")
+        sys.stdout.flush()
+        termios.tcsetattr(fd, termios.TCSADRAIN, old)
+
+
+if __name__ == "__main__":
+    main()
