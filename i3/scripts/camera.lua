@@ -1,4 +1,4 @@
--- Keys for i3/scripts/camera: Space shoots, 1-9 count down first, Esc cancels.
+-- Keys for i3/scripts/camera: Space shoots, 1-9 count down first, r rotates, Esc cancels.
 local out = mp.get_opt("camera-out")
 local overlay = mp.create_osd_overlay("ass-events")
 local measure = mp.create_osd_overlay("ass-events")
@@ -34,10 +34,19 @@ local function show(text, align, size)
     if not w or w == 0 or h == 0 then return end
     local res_x, res_y = 720 * w / h, 720
     local x, y = res_x / 2, align == 5 and res_y / 2 or res_y - 40
-    local body = string.format("{\\an5\\pos(%f,%f)\\fn%s\\fs%d\\b1\\bord0\\shad0}", x, y, font, size) .. text
-    measure.res_x, measure.res_y, measure.data = res_x, res_y, body
+    local body, box
+    local function layout()   -- q2: no line wrapping
+        body = string.format("{\\an5\\q2\\pos(%f,%f)\\fn%s\\fs%.1f\\b1\\bord0\\shad0}", x, y, font, size) .. text
+        measure.res_x, measure.res_y, measure.data = res_x, res_y, body
+        box = measure:update()
+    end
+    layout()
+    -- narrow window (upright phone picture): shrink the text until the pill fits
+    if box and box.x0 then
+        local fit = 0.94 * res_x / (box.x1 - box.x0 + size * 1.4)
+        if fit < 1 then size = size * fit; layout() end
+    end
     overlay.res_x, overlay.res_y = res_x, res_y
-    local box = measure:update()
     local pill = ""
     if box and box.x0 then
         -- rectangle with half-circle ends (k: control point distance for an arc)
@@ -61,7 +70,7 @@ end
 
 local function hint()
     local function key(k, what) return color("blue") .. k .. " " .. color("fg") .. what end
-    show(key("space", "shoot") .. "   " .. key("1-9", "countdown") .. "   " .. key("esc", "close"), 2, hint_size)
+    show(key("space", "shoot") .. "   " .. key("1-9", "countdown") .. "   " .. key("r", "rotate") .. "   " .. key("esc", "close"), 2, hint_size)
 end
 
 local function stop()
@@ -96,6 +105,9 @@ for n = 1, 9 do
     mp.add_forced_key_binding(tostring(n), "countdown" .. n, function() countdown(n) end)
     mp.add_forced_key_binding("KP" .. n, "countdown-kp" .. n, function() countdown(n) end)
 end
+mp.add_forced_key_binding("r", "rotate", function()
+    mp.set_property_number("video-rotate", (mp.get_property_number("video-rotate", 0) + 90) % 360)
+end)
 mp.add_forced_key_binding("ESC", "cancel", function()
     if timer then stop(); hint() else mp.command("quit") end
 end)

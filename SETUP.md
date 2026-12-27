@@ -152,6 +152,9 @@ laptop: `rsync -a laptop:.icons/ ~/.icons/`.
 sudo localectl set-x11-keymap de "" "" caps:swapescape
 # FPGA programmers (USB Blaster, Tang Nano / FTDI); only if used on the PC
 sudo cp ~/dotfiles/system/udev/*.rules /etc/udev/rules.d/ && sudo udevadm control --reload
+# phone as camera (mod+Print): /dev/video10 at every boot; needs scrcpy, v4l2loopback-dkms
+# and USB debugging allowed on the phone
+sudo cp -r ~/dotfiles/system/v4l2loopback/* /etc/
 ```
 
 `99-openfpgaloader.rules` uses group `plugdev`, which Arch doesn't have by default.

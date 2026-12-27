@@ -2,16 +2,37 @@
 # Webcam photo: live preview in mpv, then the same prompt as screenshot
 # (Enter = clipboard, Tab = default path, a path = save there, Esc = discard).
 #   usage:  camera [device]       default: first color camera
+#           camera --phone        rear camera of the phone over USB: scrcpy sends it to
+#                                 the v4l2loopback device with card_label=phone
 #   keys:   Space                 take the picture
 #           1-9                   take it after that many seconds
+#           r                     rotate by 90 degrees
 #           Esc                   stop the countdown / close
-# Keys and countdown live in camera.lua. Needs mpv and v4l-utils.
+# Keys and countdown live in camera.lua. Needs mpv and v4l-utils;
+# --phone also scrcpy, v4l2loopback and USB debugging allowed on the phone.
 
 self=${0:A}
+# bigger sizes (4000x3000) work, but decoding cannot keep up and the preview lags
+phone_size=1920x1440 phone_bitrate=20M
+
+die() { notify-send -u critical "Camera" "$1"; print -u2 -- "camera: $1"; exit 1 }
+
+phone=
+[[ $1 == --phone ]] && { phone=1; shift }
 
 # skip loopback devices, infrared cameras and metadata nodes (no MJPG)
 dev=$1
-if [[ -z $dev ]]; then
+if [[ -n $phone ]]; then
+    for d in /dev/video*(Nn); do
+        [[ $(</sys/class/video4linux/${d:t}/name) == phone ]] && { dev=$d; break }
+    done
+    [[ -n $dev ]] || die "no loopback device: sudo modprobe v4l2loopback video_nr=10 card_label=phone exclusive_caps=1"
+    case $(adb get-state 2>&1) in
+        device) ;;
+        *unauthorized*) die "allow USB debugging on the phone" ;;
+        *) die "phone not found (cable, USB debugging?)" ;;
+    esac
+elif [[ -z $dev ]]; then
     for d in /dev/video*(Nn); do
         name=$(</sys/class/video4linux/${d:t}/name)
         [[ $name == *(Loopback|IR )* ]] && continue
@@ -19,18 +40,42 @@ if [[ -z $dev ]]; then
         dev=$d; break
     done
 fi
-[[ -n $dev ]] || { notify-send -u critical "Camera" "no camera found"; exit 1 }
+[[ -n $dev ]] || die "no camera found"
 
 tmp=$(mktemp -d)
-trap 'rm -rf $tmp' EXIT
+cam= mpv=
+trap 'kill $cam $mpv 2>/dev/null; rm -rf $tmp' EXIT
+trap 'exit 1' INT TERM
 img=$tmp/photo.png
 
+input=(--demuxer-lavf-o=input_format=mjpeg,video_size=1280x720)
+if [[ -n $phone ]]; then
+    input=(--video-rotate=90)   # phone held upright
+    scrcpy --video-source=camera --camera-facing=back --camera-size=$phone_size \
+        --video-bit-rate=$phone_bitrate --no-audio --no-control --no-window \
+        --v4l2-sink=$dev >$tmp/scrcpy.log 2>&1 &
+    cam=$!
+    # exclusive_caps: it only is a capture device while scrcpy feeds it
+    for i in {1..100}; do
+        v4l2-ctl -d $dev --info 2>/dev/null | grep -q 'Video Capture' && break
+        kill -0 $cam 2>/dev/null || die "scrcpy: $(grep ERROR $tmp/scrcpy.log | tail -1)"
+        (( i < 100 )) || die "no picture from the phone"
+        sleep 0.1
+    done
+fi
+
 mpv --no-config --no-input-default-bindings --no-osc --no-audio --really-quiet \
-    --title=camera --autofit=60% --profile=low-latency --untimed \
-    --demuxer-lavf-o=input_format=mjpeg,video_size=1280x720 \
+    --title=camera --autofit=60%x70% --profile=low-latency --untimed --screenshot-high-bit-depth=no $input \
     --script=${self:h}/camera.lua --script-opts=camera-out=$img \
-    av://v4l2:$dev ||
-    { notify-send -u critical "Camera" "could not open $dev (in use?)"; exit 1 }
+    av://v4l2:$dev &
+mpv=$!
+# a pulled cable would only freeze the preview: close it instead
+while [[ -n $cam ]] && kill -0 $mpv 2>/dev/null; do
+    kill -0 $cam 2>/dev/null || die "connection to the phone lost"
+    sleep 0.2
+done
+wait $mpv || die "could not open $dev (in use?)"
+kill $cam 2>/dev/null   # camera off while the prompt is open
 
 [[ -s $img ]] || exit 0   # closed without a picture
 ${self:h}/screenshot --image $img photo

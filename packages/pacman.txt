@@ -108,6 +108,7 @@ qt6-tools
 rust
 rust-analyzer
 sassc
+scrcpy
 screenkey
 scrot
 sip
@@ -136,6 +137,7 @@ typst
 unzip
 usbutils
 v4l-utils
+v4l2loopback-dkms
 verilator
 vim
 wget
