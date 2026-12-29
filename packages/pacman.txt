@@ -116,6 +116,7 @@ sip
 smartmontools
 socat
 solaar
+spotify-player
 sshfs
 systemc
 tailscale

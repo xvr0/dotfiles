@@ -72,6 +72,9 @@ bindsym $mod+t       exec --no-startup-id $scripts/quick-dict
 # calculator: floating ipython in the scratchpad, mod+n toggles (state is kept)
 ## calculator (ipython), show / hide
 bindsym $mod+n       exec --no-startup-id $scripts/calc
+# spotify-player: floating in the scratchpad, keeps playing while hidden
+## spotify, show / hide
+bindsym $mod+p       exec --no-startup-id $scripts/spotify
 
 #####################
 # keybindings: apps #
@@ -133,6 +136,16 @@ bindsym XF86AudioMute         exec --no-startup-id $scripts/volume_brightness vo
 bindsym XF86MonBrightnessUp   exec --no-startup-id $scripts/volume_brightness brightness_up
 ## screen darker
 bindsym XF86MonBrightnessDown exec --no-startup-id $scripts/volume_brightness brightness_down
+
+# spotify-player (only while it is running)
+## spotify: play / pause
+bindsym XF86AudioPlay  exec --no-startup-id $scripts/spotify play-pause
+## spotify: play / pause
+bindsym XF86AudioPause exec --no-startup-id $scripts/spotify play-pause
+## spotify: next track
+bindsym XF86AudioNext  exec --no-startup-id $scripts/spotify next
+## spotify: previous track
+bindsym XF86AudioPrev  exec --no-startup-id $scripts/spotify previous
 
 # theme (flock: fast presses wait for each other)
 ## theme: dark <-> light
@@ -314,6 +327,7 @@ for_window [title="^interrupt-prompt$"] floating enable, resize set 45ppt 30ppt,
 for_window [title="^interrupt-alert$"] floating enable, sticky enable, resize set 40ppt 25ppt, move position center, focus
 for_window [title="^quick-search$"] floating enable, resize set 60ppt 60ppt, move position center
 for_window [title="^calc$"]         floating enable, resize set 40ppt 50ppt, move position center, move scratchpad, scratchpad show
+for_window [title="^spotify$"]      floating enable, resize set 70ppt 75ppt, move position center, move scratchpad, scratchpad show
 for_window [title="^quick-dict$"]   floating enable, resize set 70ppt 80ppt, move position center
 for_window [title="^keyhelp$"] floating enable, resize set 75ppt 70ppt, move position center
 for_window [title="^zathura-claude$"] floating enable, resize set 50ppt 25ppt, move position center

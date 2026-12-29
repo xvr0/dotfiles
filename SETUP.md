@@ -68,7 +68,7 @@ pacman -T i3-wm i3blocks dunst libnotify picom feh kitty alacritty xdotool xclip
   gsettings-desktop-schemas xdg-desktop-portal-gtk adwaita-fonts
 # terminal
 pacman -T bash-completion zsh tmux fzf fd bat ripgrep chafa poppler trash-cli yazi zathura zathura-pdf-poppler \
-  github-cli mpv
+  github-cli mpv spotify-player
 # nvim and what it calls
 pacman -T git gcc make cmake clang gdb nodejs npm unzip wget python-black verilator typst \
   texlive-binextra jdk-openjdk

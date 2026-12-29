@@ -1,0 +1,16 @@
+# spotify-player - https://github.com/aome510/spotify-player/blob/master/docs/config.md
+# Login and cache are in ~/.cache/spotify-player, not here.
+
+theme = "terminal"          # see theme.toml
+client_port = 8765          # for the media keys; the default 8080 collides with dev servers
+border_type = "Rounded"
+progress_bar_type = "Line"
+enable_notify = false       # no popup on every track
+
+[device]
+name = "spotify-player"
+volume = 70
+bitrate = 320
+audio_cache = true
+normalization = false
+autoplay = false

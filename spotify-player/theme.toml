@@ -1,0 +1,9 @@
+# No palette: uses the 16 colors and the background of the terminal, so it is
+# transparent and follows themectl (F4 / F5) live, without a restart.
+[[themes]]
+name = "terminal"
+[themes.component_style]
+block_title = { fg = "Magenta", modifiers = ["Bold"] }
+border = { fg = "BrightBlack" }
+playback_progress_bar = { fg = "Magenta" }
+playback_progress_bar_unfilled = { fg = "BrightBlack" }

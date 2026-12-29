@@ -1,0 +1,20 @@
+#!/bin/bash
+# Spotify (spotify-player): a floating terminal that lives in the scratchpad,
+# so the music goes on while it is hidden.
+#   usage:  spotify                             start, then show / hide (mod+p)
+#           spotify play-pause|next|previous    media keys; nothing if it isn't running
+#   inside: ? lists the keys, q quits for real
+
+if [[ -n ${1:-} ]]; then
+    pgrep -u "$UID" -x spotify_player >/dev/null || exit 0
+    exec timeout 10 spotify_player playback "$1"
+fi
+
+i3-msg -q '[title="^spotify$"] scratchpad show' 2>/dev/null && exit 0
+
+if ! command -v spotify_player >/dev/null; then
+    notify-send "spotify-player is not installed" "sudo pacman -S spotify-player"
+    exit 1
+fi
+exec setsid -f kitty --title spotify -o remember_window_size=no spotify_player \
+    >/dev/null 2>&1 </dev/null

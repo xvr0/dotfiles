@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Spotify
+GenericName=Music player
+Comment=spotify-player in a floating terminal, same as mod+p
+Exec=sh -c "exec ~/.config/i3/scripts/spotify"
+Icon=multimedia-player
+Terminal=false
+Categories=AudioVideo;Audio;Music;Player;
+Keywords=music;tui;

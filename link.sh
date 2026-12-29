@@ -35,10 +35,12 @@ dunst                           .config/dunst
 kitty                           .config/kitty
 nvim                            .config/nvim
 nvim-tmux                       .config/nvim-tmux
+spotify-player                  .config/spotify-player
 yazi                            .config/yazi
 zathura                         .config/zathura
 applications/mimeapps.list      .config/mimeapps.list
 applications/nvim-kitty.desktop .local/share/applications/nvim-kitty.desktop
+applications/spotify-player.desktop .local/share/applications/spotify-player.desktop
 bin/hdmi                        bin/hdmi
 bin/usbmount                    bin/usbmount
 bin/osic                        bin/osic
