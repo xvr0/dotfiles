@@ -129,6 +129,9 @@ Saves all buffers first.
 | `<leader>af` | n | Ask about the current file (sends only the path) |
 | `<leader>ae` | n | Ask about all errors and warnings in the file (sends path and the diagnostics, not the code) |
 | `<leader>ae` | v | Same, only for the selected lines |
+| `<leader>ap` | n, v | Translate the pseudocode / foreign code at the cursor (or selected) into the file's language; sent right away, no prompt |
+| `<leader>at` | n, v | Same translation without the agent (`lua/claude_translate.lua`): one bare Sonnet call replaces the line / selected lines in place, `u` undoes; needs no running claude or tmux, does not save |
+| `<leader>ai` | n, v | Implement the comment/TODO at the cursor (or selected); sent right away, no prompt |
 | `<leader>ag` | n | General request, no context sent (slash commands like `/compact` work too) |
 
 ## LaTeX

@@ -67,6 +67,9 @@ map("n", "<leader>T", function() require("to_tmux").move() end, { desc = "Move t
 map({ "n", "x" }, "<leader>aa", function() require("claude_send").ask "code" end, { desc = "Ask Claude about line/selection" })
 map("n", "<leader>af", function() require("claude_send").ask "file" end, { desc = "Ask Claude about current file" })
 map({ "n", "x" }, "<leader>ae", function() require("claude_send").ask "diagnostics" end, { desc = "Ask Claude about errors/warnings" })
+map({ "n", "x" }, "<leader>ap", function() require("claude_send").preset "pseudo" end, { desc = "Claude: pseudocode to real code" })
+map({ "n", "x" }, "<leader>at", function() require("claude_translate").run() end, { desc = "Translate pseudocode in place (no agent)" })
+map({ "n", "x" }, "<leader>ai", function() require("claude_send").preset "implement" end, { desc = "Claude: implement comment/TODO" })
 map("n", "<leader>ag", function() require("claude_send").ask "none" end, { desc = "Ask Claude (general, no context)" })
 
 -------------------------------

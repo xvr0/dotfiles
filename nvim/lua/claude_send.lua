@@ -117,12 +117,26 @@ local function diagnostics(pane, name)
   return ("%s, %d diagnostics"):format(vim.fs.basename(name), #found), table.concat(out, "\n")
 end
 
--- Prompt for a request and send it to claude. scope:
+-- Ready-made requests for M.preset, %s is the filetype. In normal mode only the
+-- cursor line is sent, so they say how to find the rest of the block.
+local PRESETS = {
+  pseudo = "Translate this pseudocode (or code from another language) into valid, idiomatic %s, replacing it in place. "
+    .. "If only one line is given, it marks the spot: translate the whole pseudocode block around it. "
+    .. "Keep the behavior, reuse the names, helpers and style of the file, and leave everything else unchanged. "
+    .. "If something is ambiguous, pick the most likely meaning and tell me.",
+  implement = "Implement in %s what this comment/TODO asks for, at that place in the file. "
+    .. "If only one line is given, read the whole comment around it. "
+    .. "Follow the style of the file and change only what is needed. "
+    .. "Afterwards remove the instruction, but keep any part that still documents the code.",
+}
+
+-- Prompt for a request and send it to claude; with `request` given, send that
+-- right away. scope:
 --   "code"   with the current line, or the selection in visual mode
 --   "file"   with the path of the current file
 --   "diagnostics"   with the errors/warnings of the file, or of the selection
 --   "none"   just the request (slash commands like /compact work too)
-function M.ask(scope)
+function M.ask(scope, request)
   local name = vim.api.nvim_buf_get_name(0)
   if scope ~= "none" and (name == "" or vim.bo.buftype ~= "") then
     return vim.notify("Not a file buffer", vim.log.levels.WARN)
@@ -138,14 +152,22 @@ function M.ask(scope)
     label, context = reference(pane, name, scope == "file")
   end
 
-  vim.ui.input({ prompt = "Claude (" .. label .. "): " }, function(request)
-    if not request or vim.trim(request) == "" then return end
+  local function submit(text)
+    if not text or vim.trim(text) == "" then return end
     if is_asking(pane) then
       return vim.notify("Claude is waiting for an answer, nothing sent", vim.log.levels.WARN)
     end
     vim.cmd "silent! wall" -- Claude reads from disk, and unsaved edits would block the auto-reload
-    send(pane, context, vim.trim(request))
-  end)
+    send(pane, context, vim.trim(text))
+  end
+  if request then return submit(request) end
+  vim.ui.input({ prompt = "Claude (" .. label .. "): " }, submit)
+end
+
+-- Send the current line / selection with one of the PRESETS, without prompting.
+function M.preset(name)
+  local filetype = vim.bo.filetype ~= "" and vim.bo.filetype or "the language of this file"
+  M.ask("code", PRESETS[name]:format(filetype))
 end
 
 return M
