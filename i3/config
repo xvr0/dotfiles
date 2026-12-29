@@ -47,25 +47,40 @@ floating_modifier $mod
 # keybindings: system #
 #######################
 
+# "## text" directly above a bindsym is its description in the keybind help
+## search all keybinds, Enter runs one
+bindsym $mod+space   exec --no-startup-id $scripts/keyhelp
+## reload the i3 config
 bindsym $mod+Shift+c reload
+## restart i3 (keeps the windows)
 bindsym $mod+Shift+r restart
+## close the window
 bindsym $mod+Shift+q kill
+## toggle DPI
 bindsym $mod+Shift+d exec --no-startup-id $scripts/dpi-toggle.sh
 # theme: dark -> dark solid -> light -> light solid -> ... (flock: fast presses wait for each other)
+## theme: dark -> dark solid -> light -> light solid
 bindsym $mod+Shift+f exec --no-startup-id flock -o ~/.local/state/theme ~/.scripts/themectl cycle
+## screen off / on
 bindsym $mod+F10     exec --no-startup-id $scripts/screen_toggle.sh
 # interrupts: timer (14:30, 25m) or battery limit (20%) -> floating alert with chime
+## timer or battery alert
 bindsym $mod+i       exec --no-startup-id $scripts/interrupt
 # quick lookup: type a term, get a short answer from Claude (w = web, b = brave)
+## quick lookup: short answer from Claude
 bindsym $mod+q       exec --no-startup-id $scripts/quick-search
 # offline dictionary (en definitions, en<->de) with fzf; ctrl+a hands over to Claude
+## offline dictionary (en, en <-> de)
 bindsym $mod+t       exec --no-startup-id $scripts/quick-dict
 # calculator: floating ipython in the scratchpad, mod+n toggles (state is kept)
+## calculator (ipython), show / hide
 bindsym $mod+n       exec --no-startup-id $scripts/calc
 # local whisper (scripts/whisper-live): mod+y live subtitles of what is playing,
 # mod+shift+y dictation (Enter copies). Both ask for the language in an i3 mode
 # (names must match MENU in the scripts); pressing the key again closes them.
+## live subtitles of what is playing (then: language)
 bindsym $mod+y       exec --no-startup-id $scripts/subtitles --menu
+## dictation, Enter copies (then: language)
 bindsym $mod+Shift+y exec --no-startup-id $scripts/dictate --menu
 mode "subtitles: d deutsch · e english · a auto · shift = sound on" {
     bindsym d       exec --no-startup-id $scripts/subtitles de, mode "default"
@@ -87,28 +102,45 @@ mode "dictate: d deutsch · e english · a auto" {
 # keybindings: apps #
 #####################
 
+## terminal (kitty)
 bindsym $mod+Return  exec --no-startup-id kitty
+## terminal with tmux
 bindsym $mod+Shift+Return exec --no-startup-id kitty -e tmux
+## floating terminal in the scratchpad
 bindsym $mod+c       exec --no-startup-id alacritty --title "floatterm"
+## start an app
 bindsym $mod+d       exec --no-startup-id kitty --title 'fzf-menu' -e sh -c 'i3-dmenu-desktop --dmenu=fzf'
 # HiDPI scaling only on the laptop (eDP panel)
+## browser (brave)
 bindsym $mod+w       exec --no-startup-id sh -c 'ls -d /sys/class/drm/card*-eDP-* >/dev/null 2>&1 && exec brave --force-device-scale-factor=2 || exec brave --force-device-scale-factor=1'
+## matlab
 bindsym $mod+m       exec env _JAVA_AWT_WM_NONREPARENTING=1 ~/matlab_latest/bin/matlab -desktop
+## screenkey: show pressed keys on screen
 bindsym $mod+Shift+s exec ~/.config/i3/screenkey.sh
 # unicode picker: right Ctrl (remapped to F20 in autostart); aliases in ~/.config/i3/unicode-symbols.json
+## unicode picker: type a symbol
 bindsym F20          exec --no-startup-id $scripts/unicode-picker
+## unicode picker: copy a symbol
 bindsym Shift+F20    exec --no-startup-id $scripts/unicode-picker --clip
 # path picker (u: file, x: folder): paste absolute path, +Shift only the name; searched folders in ~/.config/i3/path-picker.conf
+## file picker: paste the absolute path
 bindsym $mod+u       exec --no-startup-id $scripts/path-picker file
+## file picker: paste only the name
 bindsym $mod+Shift+u exec --no-startup-id $scripts/path-picker file --name
+## folder picker: paste the absolute path
 bindsym $mod+x       exec --no-startup-id $scripts/path-picker dir
+## folder picker: paste only the name
 bindsym $mod+Shift+x exec --no-startup-id $scripts/path-picker dir --name
 # screenshot, then a prompt: Enter = clipboard, Tab = default path, type a path = save there; +Shift: select a region/window
+## screenshot
 bindsym Print        exec --no-startup-id $scripts/screenshot
+## screenshot of a region or window
 bindsym --release Shift+Print exec --no-startup-id $scripts/screenshot --select
 # photo with the phone or webcam (notes, sketches): Space = photo, s = cleaned-up sketch, 1-9 = countdown in seconds, r = rotate, Esc = cancel;
 # then the same prompt. Laptop: phone, PC: webcam; +Shift: the other one
+## photo with the default camera
 bindsym $mod+Print   exec --no-startup-id $scripts/camera
+## photo with the other camera
 bindsym $mod+Shift+Print exec --no-startup-id $scripts/camera --other
 
 ######################################
@@ -116,14 +148,21 @@ bindsym $mod+Shift+Print exec --no-startup-id $scripts/camera --other
 ######################################
 
 # volume / brightness with dunst notification
+## volume up
 bindsym XF86AudioRaiseVolume  exec --no-startup-id $scripts/volume_brightness volume_up
+## volume down
 bindsym XF86AudioLowerVolume  exec --no-startup-id $scripts/volume_brightness volume_down
+## mute
 bindsym XF86AudioMute         exec --no-startup-id $scripts/volume_brightness volume_mute
+## screen brighter
 bindsym XF86MonBrightnessUp   exec --no-startup-id $scripts/volume_brightness brightness_up
+## screen darker
 bindsym XF86MonBrightnessDown exec --no-startup-id $scripts/volume_brightness brightness_down
 
 # keyboard backlight on/off
+## keyboard backlight on
 bindsym F4 exec --no-startup-id brightnessctl --device=white:kbd_backlight set 1
+## keyboard backlight off
 bindsym F5 exec --no-startup-id brightnessctl --device=white:kbd_backlight set 0
 
 ##########################
@@ -139,8 +178,10 @@ bindsym $mod+Left  focus left
 bindsym $mod+Down  focus down
 bindsym $mod+Up    focus up
 bindsym $mod+Right focus right
+## focus the parent container
 bindsym $mod+a     focus parent
-bindsym $mod+space focus mode_toggle
+## focus: floating <-> tiled
+bindsym $mod+Ctrl+space focus mode_toggle
 
 # move
 bindsym $mod+Shift+b     move up $window-move-amount
@@ -150,7 +191,9 @@ bindsym $mod+Shift+Down  move down
 bindsym $mod+Shift+Up    move up
 bindsym $mod+Shift+Right move right
 # floating window: push to the left/right edge (keeps size); tiled: move left/right
+## floating: snap to the left edge; tiled: move left
 bindsym $mod+Shift+h exec --no-startup-id $scripts/float-snap left
+## floating: snap to the right edge; tiled: move right
 bindsym $mod+Shift+l exec --no-startup-id $scripts/float-snap right
 
 # layout
@@ -161,13 +204,17 @@ bindsym $mod+s layout stacking
 bindsym $mod+g layout tabbed
 bindsym $mod+e layout toggle split
 bindsym $mod+Shift+space floating toggle
+## toggle gaps
 bindsym $mod+Shift+t exec --no-startup-id $scripts/togglegaps
 
 # scratchpad
+## show / hide the scratchpad
 bindsym $mod+z       scratchpad show
+## move the window to the scratchpad
 bindsym $mod+Shift+z move scratchpad, scratchpad show
 
 # resize
+## resize mode (h j k l, Esc leaves)
 bindsym $mod+r mode "resize"
 mode "resize" {
     bindsym h resize grow width 10 px or 10 ppt
@@ -183,8 +230,11 @@ mode "resize" {
 # keybindings: workspaces   #
 #############################
 
+## next tab
 bindsym $mod+Tab       exec --no-startup-id $scripts/tab-cycle next
+## previous tab
 bindsym $mod+Shift+Tab exec --no-startup-id $scripts/tab-cycle prev
+## go to an empty workspace
 bindsym $mod+Shift+n   exec --no-startup-id $scripts/empty_workspace
 
 # switch to workspace
@@ -293,6 +343,7 @@ no_focus [title="^subtitles$"]
 for_window [title="^dictate$"]    floating enable, resize set 60ppt 25ppt, move position 20ppt 65ppt
 for_window [title="^calc$"]         floating enable, resize set 40ppt 50ppt, move position center, move scratchpad, scratchpad show
 for_window [title="^quick-dict$"]   floating enable, resize set 70ppt 80ppt, move position center
+for_window [title="^keyhelp$"] floating enable, resize set 75ppt 70ppt, move position center
 for_window [title="^path-picker$"] floating enable, resize set 50ppt 50ppt, move position center
 for_window [title="^sh$"]      floating enable, resize set 80ppt 80ppt, move position center
 for_window [title="floatterm"] floating enable, resize set 80ppt 80ppt, move position center, move scratchpad, scratchpad show

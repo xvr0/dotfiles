@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+# Searchable i3 keybind help (like <leader><leader> in nvim): every bindsym of
+# ~/.config/i3/config in a floating kitty/fzf window.
+#   usage:  keyhelp            open the search (mod+space)
+#           keyhelp --list     print the list only
+#   keys:   type    every typed word has to occur (key, section, description)
+#           Enter   run the bind, on the window that was focused before
+#           Esc     close
+# Description: a line "## text" directly above the bindsym; without one, the
+# i3 command itself is shown. Not listed: bindcode (numpad copies of the
+# workspace keys) and the keys that only leave a mode.
+import json, os, re, subprocess, sys, tempfile
+
+CONFIG = os.path.expanduser("~/.config/i3/config")
+KEY_NAMES = {"$mod": "Mod", "F20": "RightCtrl"}   # F20: remapped in autostart
+
+
+def entries():
+    """yield (key, section, description, command)"""
+    variables, section, mode, desc = {}, "", "", ""
+
+    def expand(text):
+        for name in sorted(variables, key=len, reverse=True):   # like i3: longest name first
+            text = text.replace(name, variables[name])
+        return text
+
+    for line in open(CONFIG):
+        line = line.strip()
+        if m := re.match(r"set\s+(\$\S+)\s+(.+)", line):
+            variables[m[1]] = expand(m[2])
+        elif m := re.match(r"#\s*keybindings:\s*(.+?)\s*#$", line):
+            section = m[1]
+        elif m := re.match(r'mode\s+"([^":]+)', line):
+            mode = m[1]
+        elif line == "}":
+            mode = ""
+        elif m := re.match(r"##\s+(.+)", line):
+            desc = m[1]
+            continue
+        elif m := re.match(r"bindsym\s+((?:--\S+\s+)*)(\S+)\s+(.+)", line):
+            keys, command = m[2], expand(m[3])
+            if command != 'mode "default"':
+                shown = "+".join(KEY_NAMES.get(k, k) for k in keys.split("+"))
+                text = desc or re.sub(r'exec (--no-startup-id )?(\S*/)?|, mode "default"|"', "", command)
+                yield shown, f"{mode} mode" if mode else section, text, command
+        desc = ""
+
+
+def focused():
+    """con_id of the focused window, None on an empty workspace"""
+    todo = [json.loads(subprocess.check_output(["i3-msg", "-t", "get_tree"]))]
+    while todo:
+        con = todo.pop()
+        if con["focused"]:
+            return con["id"] if con["type"] in ("con", "floating_con") else None
+        todo += con["nodes"] + con["floating_nodes"]
+
+
+def rows():
+    found = list(entries())
+    w_key, w_section = (max(len(e[i]) for e in found) for i in (0, 1))
+    for i, (key, section, text, _) in enumerate(found):
+        yield f"{i}\t\033[35m{key:<{w_key}}\033[0m  \033[36m{section:<{w_section}}\033[0m  {text}"
+
+
+arg = sys.argv[1] if len(sys.argv) > 1 else ""
+if arg == "--list":
+    print("\n".join(rows()))
+elif arg == "--pick":   # internal: runs inside the kitty window
+    with open(sys.argv[2], "w") as out:
+        subprocess.run(
+            ["fzf", "--ansi", "--exact", "--no-sort", "--delimiter=\t", "--with-nth=2", "--color=base16,bg+:-1,gutter:-1,fg+:-1:bold:underline",
+             "--layout=reverse", "--prompt=keys> ", "--info=inline-right",
+             "--header=enter run · esc close"],
+            input="\n".join(rows()), text=True, stdout=out)
+else:
+    window = focused()
+    with tempfile.NamedTemporaryFile("r") as out:
+        subprocess.run(["kitty", "--title", "keyhelp", "-o", "remember_window_size=no",
+                        os.path.realpath(__file__), "--pick", out.name])
+        picked = out.read()
+    if picked:   # empty: Esc
+        command = list(entries())[int(picked.split("\t")[0])][3]
+        if window:
+            subprocess.run(["i3-msg", "-q", f"[con_id={window}] focus"])
+        subprocess.run(["i3-msg", "-q", "--", command])
