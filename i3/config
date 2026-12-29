@@ -58,9 +58,6 @@ bindsym $mod+Shift+r restart
 bindsym $mod+Shift+q kill
 ## toggle DPI
 bindsym $mod+Shift+d exec --no-startup-id $scripts/dpi-toggle.sh
-# theme: dark -> dark solid -> light -> light solid -> ... (flock: fast presses wait for each other)
-## theme: dark -> dark solid -> light -> light solid
-bindsym $mod+Shift+f exec --no-startup-id flock -o ~/.local/state/theme ~/.scripts/themectl cycle
 ## screen off / on
 bindsym $mod+F10     exec --no-startup-id $scripts/screen_toggle.sh
 # interrupts: timer (14:30, 25m) or battery limit (20%) -> floating alert with chime
@@ -137,11 +134,11 @@ bindsym XF86MonBrightnessUp   exec --no-startup-id $scripts/volume_brightness br
 ## screen darker
 bindsym XF86MonBrightnessDown exec --no-startup-id $scripts/volume_brightness brightness_down
 
-# keyboard backlight on/off
-## keyboard backlight on
-bindsym F4 exec --no-startup-id brightnessctl --device=white:kbd_backlight set 1
-## keyboard backlight off
-bindsym F5 exec --no-startup-id brightnessctl --device=white:kbd_backlight set 0
+# theme (flock: fast presses wait for each other)
+## theme: dark <-> light
+bindsym F4 exec --no-startup-id flock -o ~/.local/state/theme ~/.scripts/themectl toggle
+## theme: transparent <-> solid
+bindsym F5 exec --no-startup-id flock -o ~/.local/state/theme ~/.scripts/themectl solid
 
 ##########################
 # keybindings: windows   #

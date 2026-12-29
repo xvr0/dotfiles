@@ -4,10 +4,9 @@
 #
 #   themectl                 print the current theme
 #   themectl <name>          switch to <name> (kanagawa-dark|-light, solarized-dark|-light)
-#   themectl toggle          switch between the dark and light variant
+#   themectl toggle          switch between the dark and light variant (i3: F4)
 #   themectl list            list available themes
-#   themectl solid           toggle: kitty, dunst and Brave's tab bar fully opaque / the opacity of the theme
-#   themectl cycle           dark -> dark solid -> light -> light solid -> dark ... (i3: mod+Shift+f)
+#   themectl solid           toggle: kitty, dunst and Brave's tab bar fully opaque / the opacity of the theme (i3: F5)
 #   themectl apply           re-render the current theme (e.g. after editing a template)
 #
 # Layout (in ~/dotfiles/themes):
@@ -133,16 +132,6 @@ toggle_variant() {
     esac
 }
 
-cycle() {
-    # semitransparent -> solid -> the other variant, semitransparent
-    if [[ -e $STATE/solid ]]; then
-        rm "$STATE/solid"
-        toggle_variant
-    else
-        toggle_solid
-    fi
-}
-
 render_brave_tabs() {
     # semitransparent tab bar: a picom shader (needs $opacity and the _rgb colors)
     local out="$HOME/dotfiles/picom/brave-tabs.glsl" old brave_tabs_height=41
@@ -250,7 +239,6 @@ case "${1:-}" in
     apply)    apply "$(current)" ;;
     solid)    toggle_solid ;;
     toggle)   toggle_variant ;;
-    cycle)    cycle ;;
-    -h|--help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//' ;;
+    -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//' ;;
     *)        apply "$1" ;;
 esac
