@@ -40,7 +40,9 @@ ask() {
     fi
     # lean one-shot: no MCP servers, settings, hooks, CLAUDE.md or saved session;
     # run from an empty dir so no project context gets picked up
+    # an API key would be billed instead of the plan, so drop it
     ( cd ${XDG_RUNTIME_DIR:-/tmp} &&
+      env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN \
       claude -p --model $model --effort low "${tools[@]}" \
         --strict-mcp-config --setting-sources '' --disable-slash-commands \
         --no-session-persistence --system-prompt $sys \
