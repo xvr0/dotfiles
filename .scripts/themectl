@@ -6,7 +6,8 @@
 #   themectl <name>          switch to <name> (kanagawa-dark|-light, solarized-dark|-light)
 #   themectl toggle          switch between the dark and light variant
 #   themectl list            list available themes
-#   themectl solid           toggle: kitty, dunst and Brave's tab bar fully opaque / the opacity of the theme (i3: mod+Shift+f)
+#   themectl solid           toggle: kitty, dunst and Brave's tab bar fully opaque / the opacity of the theme
+#   themectl cycle           dark -> dark solid -> light -> light solid -> dark ... (i3: mod+Shift+f)
 #   themectl apply           re-render the current theme (e.g. after editing a template)
 #
 # Layout (in ~/dotfiles/themes):
@@ -69,8 +70,10 @@ apply() {
     define_rgb
     stamp=$(date +%s)   # changes the bar's status_command, see templates/i3-colors.conf
     set_opacity
-    # dim text on the bar, which sits directly on the wallpaper
+    # text on the bar, which sits directly on the wallpaper: normal, dim, warning
+    bar_fg=${bar_fg:-$fg}
     bar_gray=${bar_gray:-$gray}
+    bar_yellow=${bar_yellow:-$yellow}
 
     for tpl in "$THEMES_DIR"/templates/*; do
         render "$tpl" "$STATE/$(basename "$tpl")"
@@ -119,6 +122,25 @@ toggle_solid() {
     reload_dunst
     define_rgb
     render_brave_tabs
+}
+
+toggle_variant() {
+    local cur; cur=$(current)
+    case $cur in
+        *-dark)  apply "${cur%-dark}-light" ;;
+        *-light) apply "${cur%-light}-dark" ;;
+        *) echo "themectl: don't know how to toggle '$cur'" >&2; exit 1 ;;
+    esac
+}
+
+cycle() {
+    # semitransparent -> solid -> the other variant, semitransparent
+    if [[ -e $STATE/solid ]]; then
+        rm "$STATE/solid"
+        toggle_variant
+    else
+        toggle_solid
+    fi
 }
 
 render_brave_tabs() {
@@ -227,13 +249,8 @@ case "${1:-}" in
     list|ls)  list ;;
     apply)    apply "$(current)" ;;
     solid)    toggle_solid ;;
-    toggle)
-        cur=$(current)
-        case $cur in
-            *-dark)  apply "${cur%-dark}-light" ;;
-            *-light) apply "${cur%-light}-dark" ;;
-            *) echo "themectl: don't know how to toggle '$cur'" >&2; exit 1 ;;
-        esac ;;
-    -h|--help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//' ;;
+    toggle)   toggle_variant ;;
+    cycle)    cycle ;;
+    -h|--help) sed -n '2,23p' "$0" | sed 's/^# \{0,1\}//' ;;
     *)        apply "$1" ;;
 esac

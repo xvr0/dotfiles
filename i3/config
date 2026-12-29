@@ -51,8 +51,8 @@ bindsym $mod+Shift+c reload
 bindsym $mod+Shift+r restart
 bindsym $mod+Shift+q kill
 bindsym $mod+Shift+d exec --no-startup-id $scripts/dpi-toggle.sh
-# focus: kitty windows solid <-> semitransparent (opacity of the theme)
-bindsym $mod+Shift+f exec --no-startup-id ~/.scripts/themectl solid
+# theme: dark -> dark solid -> light -> light solid -> ... (flock: fast presses wait for each other)
+bindsym $mod+Shift+f exec --no-startup-id flock -o ~/.local/state/theme ~/.scripts/themectl cycle
 bindsym $mod+F10     exec --no-startup-id $scripts/screen_toggle.sh
 # interrupts: timer (14:30, 25m) or battery limit (20%) -> floating alert with chime
 bindsym $mod+i       exec --no-startup-id $scripts/interrupt

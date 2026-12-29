@@ -29,7 +29,12 @@ violet_soft="#E7DBA0"
 on_violet_soft="#545464"
 
 # desktop: a color (#rrggbb, rendered as a solid wallpaper) or a path to an image
-wallpaper="#DCD5AC"        # lotusWhite1, a bit darker than windows so they stand out
+wallpaper="$THEMES_DIR/lake-eibsee-island-5120x3413-28938.jpg"   # plain: "#DCD5AC" (lotusWhite1; drop the bar_* lines then)
+opacity=0.85            # terminal background (kitty and all in it) and notifications, 1.0 = solid; lower gets muddy over the dark photo
+# bar text sits on the dark lower edge of the wallpaper, so light text despite the light theme
+bar_fg="#F2ECBC"           # lotusWhite3
+bar_gray="#C8C093"         # oldWhite
+bar_yellow="#E6C384"       # carpYellow (warnings)
 border_focused="#9FB5C9"
 
 # tmux: active pane border, copy-mode selection
