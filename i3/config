@@ -267,6 +267,8 @@ for_window [class=alacritty] focus
 
 # floating: dialogs & tools
 for_window [window_role="About"] floating enable
+# file chooser (brave save/open): GTK remembers the last size, even fullscreen, so force it
+for_window [window_role="GtkFileChooserDialog"] floating enable, resize set 60 ppt 70 ppt, move position center
 for_window [class="feh"] floating enable
 for_window [class="floating-nmtui"] floating enable, resize set 60 ppt 70 ppt, move position center
 for_window [class="floating-bluetooth"] floating enable, resize set 60 ppt 70 ppt, move position center
