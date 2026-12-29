@@ -156,6 +156,9 @@ sudo cp ~/dotfiles/system/udev/*.rules /etc/udev/rules.d/ && sudo udevadm contro
 # python-opencv (key s: sketch-clean)
 # and USB debugging allowed on the phone
 sudo cp -r ~/dotfiles/system/v4l2loopback/* /etc/
+# RAM lights off at boot; only on the PC, needs openrgb
+sudo cp ~/dotfiles/system/systemd/ram-rgb-off.service /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now ram-rgb-off.service
 ```
 
 `99-openfpgaloader.rules` uses group `plugdev`, which Arch doesn't have by default.
@@ -169,6 +172,7 @@ sudo cp -r ~/dotfiles/system/v4l2loopback/* /etc/
 | DPI toggle | `i3/scripts/dpi-toggle.sh` | values 92/181 are for the laptop |
 | Monitor layout | `~/.screenlayout/monitor.sh` (not in the repo) | i3 runs it at login if it exists; keep the PC's own |
 | HDMI auto-mirror | `bin/hdmi -watch` | turns itself off without an eDP panel |
+| RAM lights off | `system/systemd/ram-rgb-off.service` | boot service, needs `openrgb`; install it only on the PC (section 7) |
 | Battery block | `battery-pinebook-pro` | hides itself without `BAT0` |
 | Brightness / keyboard light | `brightnessctl` bindings | no effect, harmless |
 | Username | `xvr` instead of `xaver` | `.zshrc` uses `$HOME`; don't write `/home/xaver` into tracked files |

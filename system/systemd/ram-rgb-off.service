@@ -1,0 +1,19 @@
+# PC only: the RAM lights come back after every power-off (the GPU remembers its setting by itself).
+# A boot service instead of i3 autostart, so they are also off when only using ssh.
+[Unit]
+Description=Turn off the RAM lights
+After=systemd-modules-load.service systemd-udev-trigger.service
+# an eDP panel means laptop
+ConditionPathExistsGlob=!/sys/class/drm/card*-eDP-*
+
+[Service]
+Type=oneshot
+RuntimeDirectory=ram-rgb-off
+WorkingDirectory=/run/ram-rgb-off
+# the SMBus driver may load late, and openrgb does not wait for it (10 s at most)
+ExecStartPre=/bin/sh -c 'for i in $$(seq 50); do for d in /sys/bus/i2c/devices/i2c-*; do grep -qs I801 "$$d/name" && [ -e "/dev/$${d##*/}" ] && exit 0; done; sleep 0.2; done; echo "no I801 SMBus found"; exit 1'
+ExecStart=/usr/bin/openrgb --config /run/ram-rgb-off --noautoconnect -d "Kingston Fury DDR5 DRAM" -m static -c 000000
+TimeoutStartSec=60
+
+[Install]
+WantedBy=multi-user.target
