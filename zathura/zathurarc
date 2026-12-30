@@ -1,6 +1,5 @@
 # --- Base Settings ---
 set synctex-editor-command "nvr --remote-silent +%{line} %{input}"
-# set recolor true
 set recolor-keephue true
 set selection-clipboard clipboard
 set window-title-basename true   # window/tab title = file name, not full path
@@ -10,5 +9,8 @@ set scroll-step 200
 include theme.conf   # symlink to ~/.local/state/theme/zathura.conf (zathura only resolves relative includes)
 # keep images in their original colors and colored text close to its hue
 set recolor-reverse-video true
-# toggle recolor (original pdf colors <-> theme colors); Ctrl+R does the same
+# recolor (original pdf colors <-> theme colors)
+# Ctrl+R: all open pdfs, and remembered for the ones opened later; F7: only this window
+include recolor.conf   # symlink to ~/.local/state/theme/zathura-recolor.conf
+map <C-r> exec "sh -c 'setsid -f ~/.scripts/zathura-recolor'"
 map <F7> recolor

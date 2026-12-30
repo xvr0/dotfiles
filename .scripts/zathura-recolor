@@ -1,0 +1,17 @@
+#!/bin/bash
+# Toggle recolor (theme colors <-> original pdf colors) in every open zathura and
+# remember it for the ones opened later.  Bound to Ctrl+R in zathura/zathurarc,
+# which includes $file through the symlink zathura/recolor.conf.
+
+file=${XDG_STATE_HOME:-$HOME/.local/state}/theme/zathura-recolor.conf
+
+new=true
+grep -qs '^set recolor true' "$file" && new=false
+mkdir -p "${file%/*}"
+echo "set recolor $new" >"$file"
+
+busctl --user list --no-legend | awk '$1 ~ /^org\.pwmt\.zathura\.PID-/ {print $1}' |
+    while read -r name; do
+        busctl --user --timeout=2 call "$name" /org/pwmt/zathura org.pwmt.zathura \
+            ExecuteCommand s "set recolor $new" >/dev/null 2>&1 &
+    done

@@ -77,6 +77,8 @@ apply() {
     for tpl in "$THEMES_DIR"/templates/*; do
         render "$tpl" "$STATE/$(basename "$tpl")"
     done
+    # included by zathurarc, toggled by zathura-recolor (Ctrl+R in zathura)
+    [[ -e $STATE/zathura-recolor.conf ]] || echo "set recolor false" >"$STATE/zathura-recolor.conf"
     { cat "$THEMES_DIR/kitty/$THEME.conf"; printf '\nbackground_opacity %s\n' "$opacity"; } >"$STATE/kitty.conf"
     # Brave/Chromium theme: unpacked extension, load ~/dotfiles/themes/brave/theme once in
     # brave://extensions (developer mode -> "Load unpacked")
