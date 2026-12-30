@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+# Ask the Claude Code running in tmux about the PDF open in zathura, like
+# nvim/lua/claude_send.lua does for code. Bound in zathura/zathurarc:
+#   Ctrl+A  zathura-claude page $DBUS        question + file reference + text of the current page
+#   Ctrl+S  zathura-claude selection $DBUS   question + file reference + text marked with the mouse
+# A floating kitty asks for the question (Esc or empty: cancel), focus then goes back to the PDF.
+# With several Claudes: the one in a tmux session visible on this workspace wins, then
+# one started in a folder that contains the PDF; still a tie -> a menu asks.
+import json, os, re, subprocess, sys, tempfile, time
+
+TITLE = "zathura-claude"
+MAX_TEXT = 8000   # characters of page text / selection
+
+
+def run(*cmd, stdin=None):
+    """stdout of cmd, None if it failed"""
+    try:
+        res = subprocess.run(cmd, input=stdin, capture_output=True, text=True, errors="replace", timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    return res.stdout if res.returncode == 0 else None
+
+
+def fail(message):
+    run("notify-send", "-a", TITLE, "Claude", message)
+    sys.exit(1)
+
+
+def clean(text):
+    """no control characters: they could end the paste early and act as keys"""
+    text = re.sub(r"[^\S\n\t ]", " ", text or "")
+    text = re.sub(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]", "", text).strip("\n ")
+    return text if len(text) <= MAX_TEXT else text[:MAX_TEXT] + "\n[cut off]"
+
+
+# --- the PDF ---------------------------------------------------------------
+def zathura(bus, prop):
+    out = run("busctl", "--user", "--json=short", "get-property", bus,
+              "/org/pwmt/zathura", "org.pwmt.zathura", prop)
+    if out is None:
+        fail("No answer from zathura")
+    return json.loads(out)["data"]
+
+
+def page_text(path, page):
+    return run("pdftotext", "-layout", "-f", str(page), "-l", str(page), path, "-") or ""
+
+
+def selection_page(path, page, pages, text):
+    """page the marked text is on (zathura reports only one of the visible ones), None if not nearby"""
+    squeeze = lambda s: re.sub(r"[\W_]+", "", s)
+    wanted = squeeze(text)[:60]
+    for p in (page, page + 1, page - 1, page + 2):
+        if 1 <= p <= pages:
+            raw = run("pdftotext", "-f", str(p), "-l", str(p), path, "-") or ""
+            if wanted and (wanted in squeeze(raw) or wanted in squeeze(page_text(path, p))):
+                return p
+    return None
+
+
+# --- the Claude to ask -----------------------------------------------------
+def workspace_pids():
+    """pids of the windows on the focused workspace"""
+    def focused(con):
+        return con["focused"] or any(map(focused, con["nodes"] + con["floating_nodes"]))
+
+    def windows(con):
+        if con["window"]:
+            yield con["window"]
+        for child in con["nodes"] + con["floating_nodes"]:
+            yield from windows(child)
+
+    todo, pids = [json.loads(run("i3-msg", "-t", "get_tree") or "null")], set()
+    while todo:
+        con = todo.pop()
+        if con and con["type"] == "workspace":
+            if focused(con):
+                for window in windows(con):
+                    if m := re.search(r"= (\d+)", run("xprop", "-id", str(window), "_NET_WM_PID") or ""):
+                        pids.add(int(m[1]))
+        elif con:
+            todo += con["nodes"]
+    return pids
+
+
+def ancestors(pid):
+    while pid > 1:
+        yield pid
+        try:
+            with open(f"/proc/{pid}/stat") as f:
+                pid = int(f.read().rpartition(")")[2].split()[1])
+        except OSError:
+            return
+
+
+def find_panes(path):
+    """best matching panes running claude, several if it is a tie"""
+    pids, visible = workspace_pids(), set()
+    for line in (run("tmux", "list-clients", "-F", "#{client_pid} #{session_id}") or "").splitlines():
+        pid, session = line.split()
+        if pids & set(ancestors(int(pid))):
+            visible.add(session)
+    fmt = "\t".join(("#{pane_id}", "#{session_id}", "#{pane_current_command}",
+                     "#{session_name}:#{window_index}", "#{pane_current_path}"))
+    found = []
+    for line in (run("tmux", "list-panes", "-a", "-F", fmt) or "").splitlines():
+        pane, session, command, name, folder = line.split("\t", 4)
+        if command == "claude":
+            inside = path.startswith(folder.rstrip("/") + "/")
+            # the deeper the folder, the closer to the PDF; ~ itself says little
+            depth = folder.count("/") if inside and folder != os.path.expanduser("~") else 0
+            found.append(((session in visible, depth), {"id": pane, "name": name, "folder": folder}))
+    best = max((score for score, _ in found), default=None)
+    return [pane for score, pane in found if score == best]
+
+
+def is_asking(pane):
+    """Claude shows a menu (permission prompt, question): our Enter would answer it"""
+    return re.search(r"❯ \d+\. ", run("tmux", "capture-pane", "-p", "-t", pane) or "")
+
+
+def send(pane, context, question):
+    if is_asking(pane):
+        fail("Claude is waiting for an answer, nothing sent")
+    ok = (run("tmux", "load-buffer", "-b", TITLE, "-", stdin=context + "\n") is not None
+          and run("tmux", "paste-buffer", "-p", "-r", "-d", "-b", TITLE, "-t", pane) is not None
+          # typed, not pasted, so it reads as your own words; the trailing space
+          # closes a completion menu that would otherwise swallow the Enter
+          and run("tmux", "send-keys", "-t", pane, "-l", "--", question + " ") is not None)
+    time.sleep(0.3)   # an Enter right behind the text would count as a newline of the paste
+    if not ok or run("tmux", "send-keys", "-t", pane, "Enter") is None:
+        fail("Sending to Claude failed")
+
+
+# --- the two halves: started by zathura, then inside the popup --------------
+def collect(mode, bus):
+    path, page, pages = zathura(bus, "filename"), zathura(bus, "pagenumber") + 1, zathura(bus, "numberofpages")
+    note = ""
+    if mode == "selection":
+        text = clean(run("xclip", "-o", "-selection", "clipboard"))
+        if not text.strip():
+            fail("No text marked")
+        found = selection_page(path, page, pages, text)
+        if found:
+            page = found
+        else:
+            note = "not found near this page, old clipboard?"
+        what = "Marked text"
+    else:
+        text, what = clean(page_text(path, page)), "Text of this page"
+    panes = find_panes(path)
+    if not panes:
+        fail("No running claude found in tmux")
+
+    context = f"PDF: {path}\nPage: {page} of {pages}\n"
+    if text.strip():
+        fence = "````" if "```" in text else "```"
+        context += f"{what} (extracted, formulas may be garbled):\n{fence}\n{text}\n{fence}\n"
+    context += ("If formulas or figures matter, read this page of the PDF itself. "
+                "If this page is not enough, search the rest with pdftotext and read only the pages needed.")
+    job = {"context": context, "panes": panes, "note": note, "preview": text if mode == "selection" else "",
+           "label": f"{os.path.basename(path)}, page {page} of {pages}"}
+    with tempfile.NamedTemporaryFile("w", suffix=".json", prefix=TITLE, delete=False,
+                                     dir=os.environ.get("XDG_RUNTIME_DIR")) as f:
+        json.dump(job, f)
+    os.execvp("kitty", ["kitty", "--title", TITLE, "-o", "remember_window_size=no",
+                        sys.executable, os.path.realpath(__file__), "--ask", f.name])
+
+
+def read_line():
+    """zsh's line editor instead of input(): python's readline can't cancel on a lone Esc"""
+    editor = r"""KEYTIMEOUT=1
+        cancel() { zle send-break }; zle -N cancel; bindkey '^[' cancel
+        vared -p '%F{blue}?%f ' -c q && print -rn -- "$q" >&$1"""
+    r, w = os.pipe()
+    subprocess.run(["zsh", "-fc", editor, "zsh", str(w)], pass_fds=[w])
+    os.close(w)
+    with os.fdopen(r, errors="replace") as f:
+        return f.read().strip()
+
+
+def ask(job_file):
+    with open(job_file) as f:
+        job = json.load(f)
+    os.unlink(job_file)
+    panes = job["panes"]
+    if len(panes) > 1:
+        menu = "\n".join(f"{i}\t{p['name']}  {p['folder']}" for i, p in enumerate(panes))
+        res = subprocess.run(["fzf", "--prompt", "which claude? ", "--delimiter", "\t", "--with-nth", "2"],
+                             input=menu, stdout=subprocess.PIPE, text=True)
+        if res.returncode != 0:
+            return
+        panes = [panes[int(res.stdout.split("\t")[0])]]
+    print(f"\033[34m{job['label']}\033[0m  \033[90m-> claude in tmux {panes[0]['name']}\033[0m")
+    if job["preview"]:
+        short = " ".join(job["preview"].split())
+        print(f"\033[90m\"{short[:200]}{'…' if len(short) > 200 else ''}\"\033[0m")
+    if job["note"]:
+        print(f"\033[33m{job['note']}\033[0m")
+    print()
+    question = read_line()
+    if question:
+        send(panes[0]["id"], job["context"], question)
+
+
+if len(sys.argv) == 3 and sys.argv[1] in ("page", "selection"):
+    collect(*sys.argv[1:])
+elif len(sys.argv) == 3 and sys.argv[1] == "--ask":
+    ask(sys.argv[2])
+else:
+    sys.exit("usage: zathura-claude page|selection <D-Bus name of zathura>")

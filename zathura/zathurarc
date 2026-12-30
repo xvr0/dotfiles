@@ -14,3 +14,6 @@ set recolor-reverse-video true
 include recolor.conf   # symlink to ~/.local/state/theme/zathura-recolor.conf
 map <C-r> exec "sh -c 'setsid -f ~/.scripts/zathura-recolor'"
 map <F7> recolor
+# ask the claude running in tmux: Ctrl+A about this page, Ctrl+S about the text marked with the mouse
+map <C-a> exec "sh -c 'setsid -f ~/.scripts/zathura-claude page $DBUS'"
+map <C-s> exec "sh -c 'setsid -f ~/.scripts/zathura-claude selection $DBUS'"

@@ -316,6 +316,7 @@ for_window [title="^quick-search$"] floating enable, resize set 60ppt 60ppt, mov
 for_window [title="^calc$"]         floating enable, resize set 40ppt 50ppt, move position center, move scratchpad, scratchpad show
 for_window [title="^quick-dict$"]   floating enable, resize set 70ppt 80ppt, move position center
 for_window [title="^keyhelp$"] floating enable, resize set 75ppt 70ppt, move position center
+for_window [title="^zathura-claude$"] floating enable, resize set 50ppt 25ppt, move position center
 for_window [title="^path-picker$"] floating enable, resize set 50ppt 50ppt, move position center
 for_window [title="^sh$"]      floating enable, resize set 80ppt 80ppt, move position center
 for_window [title="floatterm"] floating enable, resize set 80ppt 80ppt, move position center, move scratchpad, scratchpad show
