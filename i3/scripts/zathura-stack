@@ -2,6 +2,9 @@
 # Called by the for_window rule for Zathura (the new window carries mark _znew).
 # If another Zathura is already tiled on the same workspace, move the new one
 # into a stacked container with it instead of opening a new column.
+# The first Zathura next to one other window gets a narrower column ($width ppt).
+
+width=40
 
 tree=$(i3-msg -t get_tree)
 
@@ -25,7 +28,14 @@ target=$(jq --argjson new "$new" "
 
 if [[ -z $target ]]; then
     target=$(jq --argjson new "$new" "[.nodes[] | .. | objects | $zat | .id] | first // empty" <<<"$ws")
-    [[ -n $target ]] || exit 0
+    if [[ -z $target ]]; then
+        # first Zathura here: shrink it if it is one of exactly two columns
+        columns=$(jq --argjson new "$new" '
+            [.. | objects | select(any(.nodes[]?; .id == $new))
+             | select(.layout == "splith") | .nodes | length] | first // 0' <<<"$ws")
+        (( columns == 2 )) && i3-msg -q "[con_id=$new] resize set width $width ppt"
+        exit 0
+    fi
     # wrap the existing Zathura in its own tabbed container
     i3-msg -q "[con_id=$target] split v, layout tabbed"
 fi
