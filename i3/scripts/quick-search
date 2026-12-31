@@ -9,6 +9,8 @@
 #   after the answer:
 #           w      ask again with live web search (slower)
 #           b      open the query as a web search in brave, close
+#           c      follow-up question: the window turns into a `chat` (bin/chat) that
+#                  knows question and answer; later also in `chat -r`
 #           Enter  new query
 #           q/Esc  close
 
@@ -53,7 +55,7 @@ ask() {
            and .event.delta.type == "text_delta" then .event.delta.text
         elif .type == "result" and .is_error then "\nerror: \(.result)\n"
         elif .type == "raw" then "\(.text)\n"
-        else empty end'
+        else empty end' | tee $answer
     print
 }
 
@@ -61,11 +63,31 @@ read_query() {
     local q
     REPLY=
     KEYTIMEOUT=1
-    cancel() { zle send-break }
+    cancel() { BUFFER=; zle accept-line }   # not send-break: that would end the whole script
     zle -N cancel; bindkey '^[' cancel
     vared -p '%F{blue}?%f ' q || return 1
     [[ -n $q ]] && REPLY=$q
 }
+
+# follow_up QUERY  -> asks for the follow-up, then becomes a chat; returns if cancelled
+follow_up() {
+    print "\n"
+    read_query && [[ -n $REPLY ]] || return
+    local prompt="Quick lookup: $1
+
+Answer I got:
+$(<$answer)
+
+Follow-up: $REPLY"
+    rm -f $answer
+    [[ -n $WINDOWID ]] && i3-msg "[id=$WINDOWID] resize set 70 ppt 85 ppt, move position center" >/dev/null 2>&1
+    clear
+    exec env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN ~/bin/chat "--name=$1" "$prompt"
+}
+
+answer=$(mktemp -p ${XDG_RUNTIME_DIR:-/tmp} quick-search.XXXXXX)   # last answer, for follow_up
+trap 'rm -f $answer' EXIT
+trap 'exit 1' HUP INT TERM
 
 query=$2
 while true; do
@@ -79,12 +101,13 @@ while true; do
     print
     ask $query
     while true; do
-        print -nP "\n%F{8}[w] web search  [b] brave  [Enter] new  [q] close%f"
+        print -nP "\n%F{8}[w] web search  [b] brave  [c] chat  [Enter] new  [q] close%f"
         read -sk key
         case $key in
             w) print "\n"; ask $query web ;;
             b) setsid -f brave "https://www.google.com/search?q=$(jq -rn --arg q $query '$q|@uri')" >/dev/null 2>&1
                exit 0 ;;
+            c) follow_up $query ;;
             $'\n') query=; continue 2 ;;
             *) exit 0 ;;
         esac

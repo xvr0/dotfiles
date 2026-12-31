@@ -63,7 +63,7 @@ bindsym $mod+F10     exec --no-startup-id $scripts/screen_toggle.sh
 # interrupts: timer (14:30, 25m) or battery limit (20%) -> floating alert with chime
 ## timer or battery alert
 bindsym $mod+i       exec --no-startup-id $scripts/interrupt
-# quick lookup: type a term, get a short answer from Claude (w = web, b = brave)
+# quick lookup: type a term, get a short answer from Claude (w = web, b = brave, c = follow-up in a chat)
 ## quick lookup: short answer from Claude
 bindsym $mod+q       exec --no-startup-id $scripts/quick-search
 # offline dictionary (en definitions, en<->de) with fzf; ctrl+a hands over to Claude
