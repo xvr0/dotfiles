@@ -42,6 +42,7 @@ bin/hdmi                        bin/hdmi
 bin/usbmount                    bin/usbmount
 bin/eda-tmux.sh                 bin/eda-tmux.sh
 bin/snow                        bin/snow
+bin/chat                        bin/chat
 "
 
 # Copied once, not linked: themectl rewrites the GTK files on every theme switch,

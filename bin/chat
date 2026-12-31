@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# chat - claude for general questions, outside of any project
+#
+#   chat              new chat          chat "question"   new chat, ask right away
+#   chat -c           continue last     chat -r [name]    pick / open an older one
+#
+# All arguments go to claude. The chats live in ~/chat, since claude stores
+# sessions per directory; /rename inside a chat makes it easy to find again.
+
+set -e
+mkdir -p "$HOME/chat"
+cd "$HOME/chat"
+# run under the name "chat": tmux names the window after it, and claude_send.lua /
+# zathura-claude, which look for "claude", leave it alone
+exec -a chat claude "$@"
