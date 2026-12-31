@@ -28,6 +28,7 @@ LINKS="
 home/xinitrc                    .xinitrc
 home/clang-format               .clang-format
 home/condarc                    .condarc
+home/chat-CLAUDE.md             chat/CLAUDE.md
 i3                              .config/i3
 picom                           .config/picom
 dunst                           .config/dunst
