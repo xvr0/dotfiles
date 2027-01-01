@@ -112,11 +112,11 @@ bindsym Print        exec --no-startup-id $scripts/screenshot
 ## screenshot of a region or window
 bindsym --release Shift+Print exec --no-startup-id $scripts/screenshot --select
 # photo with the phone or webcam (notes, sketches): Space = photo, s = cleaned-up sketch, 1-9 = countdown in seconds, r = rotate, Esc = cancel;
-# then the same prompt. Laptop: phone, PC: webcam; +Shift: the other one
-## photo with the default camera
+# then the same prompt. Webcam; +Shift: phone over USB
+## photo with the webcam
 bindsym $mod+Print   exec --no-startup-id $scripts/camera
-## photo with the other camera
-bindsym $mod+Shift+Print exec --no-startup-id $scripts/camera --other
+## photo with the phone
+bindsym $mod+Shift+Print exec --no-startup-id $scripts/camera --phone
 
 ######################################
 # keybindings: media & function keys #

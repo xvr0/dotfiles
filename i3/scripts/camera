@@ -1,10 +1,7 @@
 #!/bin/zsh
 # Webcam photo: live preview in mpv, then the same prompt as screenshot
 # (Enter = clipboard, Tab = default path, a path = save there, Esc = discard).
-#   usage:  camera                this machine's default: the phone on the laptop (eDP panel),
-#                                 the webcam on the PC
-#           camera --other        the other one
-#           camera --webcam [dev] webcam; default: first color camera
+#   usage:  camera [--webcam] [dev]  webcam; default: first color camera
 #           camera --phone        rear camera of the phone over USB: scrcpy sends it to
 #                                 the v4l2loopback device with card_label=phone
 #   keys:   Space                 take the picture
@@ -21,14 +18,11 @@ phone_size=1920x1440 phone_bitrate=20M
 
 die() { notify-send -u critical "Camera" "$1"; print -u2 -- "camera: $1"; exit 1 }
 
-edp=(/sys/class/drm/card*-eDP-*(N)); laptop=${edp:+1}
 phone=
 case $1 in
     --phone)  phone=1; shift ;;
     --webcam) shift ;;
-    --other)  [[ -z $laptop ]] && phone=1; shift ;;
-    /dev/*)   ;;
-    '')       phone=$laptop ;;
+    /dev/*|'') ;;
     *)        die "unknown option: $1" ;;
 esac
 
