@@ -120,6 +120,9 @@ PROMPT_COMMAND=__prompt
 alias cl='~/clean.sh'
 alias cb='tee >(xclip -selection clipboard)'
 alias del='trash-put'
+alias v='nvim'
+alias z='zathura --fork'
+alias t='tmux'
 alias tvim='NVIM_APPNAME=nvim-tmux nvim'
 # libcups stub: system libcups pulls in gnutls -> leancrypto, whose lc_init hijacks MATLAB licensing (segfault in lc_new_job). Source: matlab/cups_stub.c
 alias matlab="LD_LIBRARY_PATH=$HOME/.local/lib/matlab-cups-stub ~/matlab_latest/bin/matlab"
