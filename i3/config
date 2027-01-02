@@ -60,9 +60,12 @@ bindsym $mod+Shift+q kill
 bindsym $mod+Shift+d exec --no-startup-id $scripts/dpi-toggle.sh
 ## screen off / on
 bindsym $mod+F10     exec --no-startup-id $scripts/screen_toggle.sh
-# interrupts: timer (14:30, 25m) or battery limit (20%) -> floating alert with chime
+# interrupts: timer (14:30, 25m) or battery limit (20%) -> floating alert with chime;
+# "25m nosleep" also keeps the machine awake until then
 ## timer or battery alert
 bindsym $mod+i       exec --no-startup-id $scripts/interrupt
+## alert when a process has ended, no sleep until then
+bindsym $mod+Shift+i exec --no-startup-id $scripts/interrupt --process
 # quick lookup: type a term, get a short answer from Claude (w = web, b = brave, c = follow-up in a chat)
 ## quick lookup: short answer from Claude
 bindsym $mod+q       exec --no-startup-id $scripts/quick-search
@@ -324,6 +327,7 @@ for_window [title="^unicode-picker$"] floating enable, resize set 25ppt 35ppt, m
 for_window [title="^screenshot-prompt$"] floating enable, resize set 40ppt 12ppt, move position center
 for_window [title="^camera$" class="^mpv$"] floating enable, move position center
 for_window [title="^interrupt-prompt$"] floating enable, resize set 45ppt 30ppt, move position center
+for_window [title="^interrupt-process$"] floating enable, resize set 60ppt 50ppt, move position center
 for_window [title="^interrupt-alert$"] floating enable, sticky enable, resize set 40ppt 25ppt, move position center, focus
 for_window [title="^quick-search$"] floating enable, resize set 60ppt 60ppt, move position center
 for_window [title="^calc$"]         floating enable, resize set 40ppt 50ppt, move position center, move scratchpad, scratchpad show
