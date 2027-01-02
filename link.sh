@@ -48,6 +48,7 @@ bin/snow                        bin/snow
 bin/chat                        bin/chat
 bin/texnote                     bin/texnote
 bin/mailme                      bin/mailme
+bin/sshtmux                     bin/sshtmux
 "
 
 # Copied once, not linked: themectl rewrites the GTK files on every theme switch,

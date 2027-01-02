@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# sshtmux - ssh to my other machine, straight into tmux there
+#
+#   sshtmux             on the laptop: to the PC, on the PC: to the laptop
+#   sshtmux USER@HOST   somewhere else
+#
+# Attaches to the running tmux session, or starts one if there is none.
+# Waits up to 90 s if the machine is not reachable yet (just powered up). Other windows
+# attached to the session are disconnected, e.g. the dead one from before a suspend.
+# Inside: prefix d detaches, everything keeps running (prefix: PC ctrl+b, laptop ctrl+a).
+
+set -euo pipefail
+
+case ${1:-} in
+    -h|--help) sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit ;;
+    -*) echo "sshtmux: unknown option $1 (sshtmux -h)" >&2; exit 1 ;;
+    '') case $(uname -n) in
+            xaver1) host=xvr@192.168.178.69 ;;      # laptop -> PC
+            xaver)  host=xaver@xaver1.fritz.box ;;  # PC -> laptop
+            *) echo "sshtmux: unknown machine $(uname -n), use sshtmux USER@HOST" >&2; exit 1 ;;
+        esac ;;
+    *) host=$1 ;;
+esac
+
+up() { timeout 3 bash -c '</dev/tcp/$1/22' _ "${host#*@}" 2>/dev/null; }
+if ! up; then
+    echo "sshtmux: waiting for ${host#*@} (ctrl+c stops)" >&2
+    until up; do
+        (( SECONDS < 90 )) || { echo "sshtmux: not reachable: is it on, and sshd running?" >&2; exit 1; }
+        sleep 1
+    done
+fi
+
+# LANG and -u: ssh with a command skips the login shell, without a locale tmux
+# draws _ instead of unicode. ServerAlive: a dead connection ends after a minute.
+exec ssh -t -o ServerAliveInterval=15 -o ServerAliveCountMax=4 "$host" "
+    export LANG=\${LANG:-en_US.UTF-8}
+    t='tmux -u ${SSHTMUX_ARGS:-}'
+    if \$t has-session 2>/dev/null; then exec \$t attach -d; else exec \$t new-session; fi"
