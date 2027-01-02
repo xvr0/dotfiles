@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# mailme - send an email to yourself, e.g. when a long task is done
+#
+#   mailme SUBJECT [TEXT]        mailme "sizing done" "offset 3 mV, see doc/design_plan.md"
+#   CMD 2>&1 | mailme SUBJECT -  text from stdin
+#   mailme --setup               store address and app password (once per machine)
+#
+# Sends from your Gmail address to the same address, nowhere else. Gmail needs an
+# app password (https://myaccount.google.com/apppasswords, 2-step verification on).
+# It is stored in ~/.config/mailme/netrc, readable only by you and not in the repo.
+
+set -euo pipefail
+
+conf="${XDG_CONFIG_HOME:-$HOME/.config}/mailme/netrc"
+url="${MAILME_URL:-smtps://smtp.gmail.com:465}"
+die() { echo "mailme: $*" >&2; exit 1; }
+
+case ${1:-} in
+    ''|-h|--help) sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit ;;
+    --setup)
+        read -r -p "Gmail address: " addr
+        read -r -s -p "App password (not shown): " pass; echo
+        pass=${pass//[[:space:]]/}
+        [[ $addr == *@* && -n $pass ]] || die "address or password missing"
+        mkdir -p "$(dirname "$conf")"
+        ( umask 077; rm -f "$conf"
+          printf 'machine %s login %s password %s\n' smtp.gmail.com "$addr" "$pass" > "$conf" )
+        echo "saved, sending a test mail"
+        exec "$0" "mailme works on $(uname -n)" "Test from mailme --setup." ;;
+    -*) die "unknown option $1 (mailme -h)" ;;
+esac
+
+[[ -r $conf ]] || die "not set up, run: mailme --setup"
+addr=$(awk '{ for (i = 1; i < NF; i++) if ($i == "login") print $(i + 1) }' "$conf")
+subject=${1//[$'\r\n']/ }
+text=${2:-}
+[[ $text != - ]] || text=$(cat)
+
+{
+    printf 'From: %s <%s>\nTo: <%s>\n' "$(uname -n)" "$addr" "$addr"
+    printf 'Subject: =?UTF-8?B?%s?=\n' "$(printf '%s' "$subject" | base64 -w0)"
+    printf 'Date: %s\n' "$(LC_ALL=C date -R)"
+    printf 'MIME-Version: 1.0\nContent-Type: text/plain; charset=UTF-8\nContent-Transfer-Encoding: base64\n\n'
+    printf '%s\n\n-- \n%s, %s\n' "$text" "$(uname -n)" "$PWD" | base64
+} | curl -sS --crlf --max-time 60 --retry 5 --retry-delay 10 --retry-connrefused --url "$url" \
+         --netrc-file "$conf" --mail-from "$addr" --mail-rcpt "$addr" --upload-file - ||
+    die "not sent"
+echo "mailme: sent"
