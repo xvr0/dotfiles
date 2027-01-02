@@ -44,6 +44,7 @@ bin/usbmount                    bin/usbmount
 bin/osic                        bin/osic
 bin/snow                        bin/snow
 bin/chat                        bin/chat
+bin/texnote                     bin/texnote
 "
 
 # Copied once, not linked: themectl rewrites the GTK files on every theme switch,

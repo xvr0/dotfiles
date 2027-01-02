@@ -64,6 +64,20 @@ end
 
 local function warn(msg) vim.notify(msg, vim.log.levels.WARN) end
 
+-- Is the text just before the cursor math? For the snippets (snips/tex.lua).
+-- Uses the built-in syntax, not treesitter: it copes with a formula that is still
+-- being typed (no closing $ yet). \text{..} inside math counts as text.
+function M.in_math()
+  local row, col = unpack(api.nvim_win_get_cursor(0))
+  local stack = vim.fn.synstack(row, math.max(col, 1))
+  for k = #stack, 1, -1 do
+    local name = vim.fn.synIDattr(stack[k], "name")
+    if name:match "^texMathText" or name:match "^texComment" then return false end
+    if name:match "^texMathZone" then return true end
+  end
+  return false
+end
+
 ---------------------------------------------------------------- environments
 
 -- dse: delete the surrounding \begin{..} / \end{..} (or \[ \]), keep the content
@@ -164,9 +178,68 @@ function M.change_cmd()
   end)
 end
 
+-- does the document load `pkg`, in the root file or a local .sty/.tex it loads?
+local function uses_package(pkg)
+  local root = require("latex_watch").root(0)
+  local dir = vim.fs.dirname(root)
+  local function read(path)
+    local ok, lines = pcall(vim.fn.readfile, path)
+    return ok and table.concat(vim.tbl_map(function(l) return (l:gsub("^%s*%%.*", "")) end, lines), "\n") or ""
+  end
+  local function loads(src, on_name)
+    for _, pat in ipairs { "\\usepackage%s*(%b{})", "\\usepackage%s*%b[]%s*(%b{})", "\\RequirePackage%s*(%b{})",
+      "\\RequirePackage%s*%b[]%s*(%b{})", "\\input%s*(%b{})" } do
+      for names in src:gmatch(pat) do
+        for name in names:sub(2, -2):gmatch "[^,%s]+" do
+          if on_name(name) then return true end
+        end
+      end
+    end
+    return false
+  end
+  return loads(read(root), function(name)
+    if name == pkg then return true end
+    for _, ext in ipairs { "", ".sty", ".tex" } do
+      local path = dir .. "/" .. name .. ext
+      if vim.fn.filereadable(path) == 1 and loads(read(path), function(n) return n == pkg end) then return true end
+    end
+  end)
+end
+
+-- \mathbf only works for letters: bold for \alpha, α, \nabla ... in this document
+local function bold_symbol_cmd()
+  if uses_package "unicode-math" then return "\\symbf" end
+  return uses_package "bm" and "\\bm" or "\\boldsymbol" -- \boldsymbol: amsmath
+end
+
+-- columns [from, to) of the \command under the cursor including its arguments, or nil
+local function command_at(line, col)
+  local from, to
+  local init = 1
+  while true do
+    local s, e = line:find("\\%a+", init)
+    if not s or s > col + 1 then return end
+    -- skip the second half of a line break: \\alpha is \\ followed by "alpha"
+    if #line:sub(1, s - 1):match "\\*$" % 2 == 0 and col + 1 <= e then
+      from, to = s - 1, e
+      break
+    end
+    init = e + 1
+  end
+  while true do
+    local _, e = line:find("^%b{}", to + 1)
+    if not e then _, e = line:find("^%b[]%f[{]", to + 1) end
+    if not e then return from, to end
+    to = e
+  end
+end
+
+local bold_math = { ["\\symbf"] = true, ["\\bm"] = true, ["\\boldsymbol"] = true }
+local unwrappable = { ["\\begin"] = true, ["\\end"] = true, ["\\left"] = true, ["\\right"] = true }
+
 -- toggle a style command: unwrap the surrounding one, else wrap the word under
 -- the cursor (normal mode) or the selection (visual). In math the math variant
--- is used, e.g. \textbf -> \mathbf.
+-- is used, e.g. \textbf -> \mathbf, or \symbf / \bm for symbols like \alpha.
 function M.toggle_style(textcmd, mathcmd)
   return function()
     local visual = vim.fn.mode():match "[vV]"
@@ -177,7 +250,7 @@ function M.toggle_style(textcmd, mathcmd)
       local cmd = find(function(n)
         if not is_cmd(n) then return false end
         local name = text(n:field("command")[1])
-        return name == textcmd or name == mathcmd
+        return name == textcmd or name == mathcmd or (mathcmd == "\\mathbf" and bold_math[name])
       end)
       if cmd then
         local arg = cmd_arg(cmd)
@@ -200,14 +273,23 @@ function M.toggle_style(textcmd, mathcmd)
         ec = ec + vim.str_utf_end(last, ec + 1) + 1
       end
     else
-      -- the word under the cursor (letters, digits, non-ASCII like ä or α)
+      -- the \command under the cursor, else the word (letters, digits, non-ASCII like ä or α)
       local row, col = unpack(api.nvim_win_get_cursor(0))
       local line = api.nvim_get_current_line()
-      local before = line:sub(1, col):match "[%w\128-\255]*$"
-      local after = line:sub(col + 1):match "^[%w\128-\255]*"
-      if after == "" then return warn "no word under cursor" end
       sr, er = row - 1, row - 1
-      sc, ec = col - #before, col + #after
+      sc, ec = command_at(line, col)
+      if not sc then
+        local before = line:sub(1, col):match "[%w\128-\255]*$"
+        local after = line:sub(col + 1):match "^[%w\128-\255]*"
+        if after == "" then return warn "no word under cursor" end
+        sc, ec = col - #before, col + #after
+      elseif unwrappable[line:sub(sc + 1, ec):match "^\\%a+"] then
+        return warn "can't wrap this command"
+      end
+    end
+    if wanted == "\\mathbf" then
+      local target = table.concat(api.nvim_buf_get_text(0, sr, sc, er, ec, {}), "\n")
+      if target:find "[\\\128-\255]" then wanted = bold_symbol_cmd() end
     end
     set_text(er, ec, er, ec, { "}" })
     set_text(sr, sc, sr, sc, { wanted .. "{" })

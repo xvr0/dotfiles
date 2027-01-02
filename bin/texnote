@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# texnote - quick LaTeX notes: folder, template, nvim, compiler and zathura in one go
+#
+#   texnote            notes in ./doc       texnote NAME   notes in ./NAME
+#   texnote .          notes in the current folder
+#
+# Copies ~/dotfiles/latex (main.tex, setup.sty) into the folder, opens main.tex in
+# nvim (in a new tmux session if not inside one) and starts the same continuous
+# compile as <leader>x. Zathura is placed by i3/scripts/zathura-stack.
+# If main.tex is already there nothing is copied, it is just opened and compiled.
+
+set -euo pipefail
+
+case ${1:-} in
+    -h|--help) sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit ;;
+    -*) echo "texnote: unknown option $1 (see texnote -h)" >&2; exit 1 ;;
+esac
+
+template="$(dirname "$(dirname "$(readlink -f "$0")")")/latex"
+mkdir -p -- "${1:-doc}"
+cd -- "${1:-doc}"
+
+cmd=(nvim main.tex)
+if [[ ! -e main.tex ]]; then
+    cp "$template/main.tex" .
+    [[ -e setup.sty ]] || cp "$template/setup.sty" .
+    # cursor between the braces of the first \section{}
+    cmd+=(-c 'call search("section{}", "e")')
+fi
+cmd+=(-c "lua require('latex_watch').toggle()")
+
+[[ -n ${TMUX:-} ]] && exec "${cmd[@]}"
+exec tmux new-session -c "$PWD" "${cmd[@]}"

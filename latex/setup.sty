@@ -1,0 +1,53 @@
+% Preamble for quick notes, copied next to main.tex by bin/texnote.
+% The copy belongs to the document: change it freely, old notes keep compiling
+% when the template in ~/dotfiles/latex changes. Needs XeLaTeX or LuaLaTeX.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{setup}[2026/12/31 quick notes]
+
+% --- math and fonts (unicode-math: α, ∑, ∫ … can be typed directly) ---
+\RequirePackage{mathtools}      % loads amsmath
+\RequirePackage{unicode-math}   % loads fontspec
+\setmainfont{LibertinusSerif}[
+  Extension      = .otf,
+  UprightFont    = *-Regular,
+  BoldFont       = *-Bold,
+  ItalicFont     = *-Italic,
+  BoldItalicFont = *-BoldItalic,
+]
+\setmathfont{LibertinusMath-Regular.otf}
+\setmonofont{DejaVuSansMono}[
+  Extension      = .ttf,
+  UprightFont    = *,
+  BoldFont       = *-Bold,
+  ItalicFont     = *-Oblique,
+  BoldItalicFont = *-BoldOblique,
+  Scale          = MatchLowercase,
+]
+
+% --- language ---
+\RequirePackage{polyglossia}
+\setdefaultlanguage{german}
+\setotherlanguage{english}      % \begin{english} … \end{english}
+
+% --- page ---
+\RequirePackage[margin=2.5cm]{geometry}
+\RequirePackage[parfill]{parskip}
+\RequirePackage{enumitem}
+\setlist{nosep}
+
+% --- figures, tables, units ---
+\RequirePackage{xcolor}
+\RequirePackage{graphicx}
+\RequirePackage{float}          % [H]
+\RequirePackage{booktabs}
+\RequirePackage{siunitx}
+\sisetup{locale = DE}
+\RequirePackage{pgfplots}       % loads tikz; used by the plot snippets
+\pgfplotsset{compat=1.18}
+
+% --- code ---
+\RequirePackage{minted}         % needs -shell-escape (<leader>x passes it)
+\setminted{fontsize=\small, breaklines}
+\RequirePackage{csquotes}       % \enquote{…}; has to come after minted
+
+\RequirePackage[hidelinks]{hyperref}

@@ -3,3 +3,4 @@
 -- latexmk + zathura (lua/latex_watch.lua), texlab for completion and errors.
 vim.opt_local.conceallevel = 2
 require("latex_edit").setup(0)
+require("autosave").on_newline(vim.api.nvim_get_current_buf()) -- a running compile picks it up

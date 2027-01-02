@@ -1,6 +1,6 @@
 # Neovim keybinds
 
-Leader is `<Space>`. Local leader is `\` (the default, used by the LaTeX keys).
+Leader is `<Space>`. Local leader is `ö` (used by the LaTeX keys).
 Modes: **n** normal, **v** visual, **i** insert, **t** terminal.
 
 ## General
@@ -139,15 +139,17 @@ Saves all buffers first.
 No vimtex: `lua/latex_watch.lua` (latexmk + zathura), `lua/latex_edit.lua` (treesitter edits),
 texlab LSP for completion, errors and symbols. Engine per file: `% !TeX program = xelatex`
 (default lualatex); sub-files: `% !TeX root = main.tex`. Ctrl-click in zathura jumps to the source.
+The file is saved on Enter (before the line break) and on leaving insert mode, but not while the
+cursor is on an empty line, so a running compile updates while you write.
 
 | Key | Mode | Action |
 |---|---|---|
-| `<leader>x` / `\ll` | n | Start/stop continuous compile (recompiles on save, zathura opens after the first build) |
-| `\lv` | n | Forward search: show cursor position in zathura |
-| `\lc` | n | Clean aux files (`latexmk -c`) |
-| `\le` | n | Errors/warnings in the location list |
-| `\lt` | n | Table of contents (document symbols) |
-| `\b` / `\i` / `\e` | n, v | Toggle `\textbf` / `\textit` / `\emph` on word or selection (`\mathbf`, `\mathit`, `\mathrm` in math) |
+| `<leader>x` / `öll` | n | Start/stop continuous compile (recompiles on save, zathura opens after the first build) |
+| `ölv` | n | Forward search: show cursor position in zathura |
+| `ölc` | n | Clean aux files (`latexmk -c`) |
+| `öle` | n | Errors/warnings in the location list |
+| `ölt` | n | Table of contents (document symbols) |
+| `öb` / `öi` / `öe` | n, v | Toggle `\textbf` / `\textit` / `\emph` on word or selection (`\mathbf`, `\mathit`, `\mathrm` in math; bold symbols like `\alpha`: `\symbf` with unicode-math, else `\bm` / `\boldsymbol`) |
 | `dse` / `cse` | n | Delete / change surrounding environment (`cse` also turns `\[ \]` into an environment) |
 | `tse` | n | Toggle star: `equation` <-> `equation*` |
 | `ts$` | n | Cycle math: `$..$` -> `\[..\]` -> `equation` -> `$..$` |

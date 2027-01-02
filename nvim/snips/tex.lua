@@ -10,8 +10,8 @@ ls.config.set_config({
 })
 
 
--- math detection (vimtex)
-local function M() return vim.fn["vimtex#syntax#in_mathzone"]() == 1 end
+-- only expand in math
+local function M() return require("latex_edit").in_math() end
 
 
 local symbols = {

@@ -1,6 +1,7 @@
 local o = vim.o
 
 vim.g.mapleader = " "
+vim.g.maplocalleader = "ö" -- LaTeX keys; the default \ is AltGr+ß on a German keyboard
 
 -- UI
 o.number = true
