@@ -4,6 +4,9 @@
 #   sshtmux             on the laptop: to the PC, on the PC: to the laptop
 #   sshtmux USER@HOST   somewhere else
 #
+# Goes over Tailscale if it is up on both, which works from anywhere (at home it is a
+# direct connection in the WiFi), else to the address at home. Tailscale first, because
+# 192.168.178.x can be somebody else's machine in another network.
 # Attaches to the running tmux session, or starts one if there is none.
 # Waits up to 90 s if the machine is not reachable yet (just powered up). Other windows
 # attached to the session are disconnected, e.g. the dead one from before a suspend.
@@ -11,29 +14,44 @@
 
 set -euo pipefail
 
+# user, name in Tailscale, address at home
 case ${1:-} in
     -h|--help) sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit ;;
     -*) echo "sshtmux: unknown option $1 (sshtmux -h)" >&2; exit 1 ;;
     '') case $(uname -n) in
-            xaver1) host=xvr@192.168.178.69 ;;      # laptop -> PC
-            xaver)  host=xaver@xaver1.fritz.box ;;  # PC -> laptop
+            xaver1) user=xvr   ts=xaver  home=192.168.178.69 ;;     # laptop -> PC
+            xaver)  user=xaver ts=xaver1 home=xaver1.fritz.box ;;   # PC -> laptop
             *) echo "sshtmux: unknown machine $(uname -n), use sshtmux USER@HOST" >&2; exit 1 ;;
         esac ;;
-    *) host=$1 ;;
+    *@*) user=${1%@*} ts='' home=${1##*@} ;;
+    *)   user=$USER ts='' home=$1 ;;
 esac
 
-up() { timeout 3 bash -c '</dev/tcp/$1/22' _ "${host#*@}" 2>/dev/null; }
-if ! up; then
-    echo "sshtmux: waiting for ${host#*@} (ctrl+c stops)" >&2
-    until up; do
-        (( SECONDS < 90 )) || { echo "sshtmux: not reachable: is it on, and sshd running?" >&2; exit 1; }
+up() { timeout 3 bash -c '</dev/tcp/$1/22' _ "$1" 2>/dev/null; }
+find_addr() {                    # sets $addr to the first address that answers
+    addr=''
+    [[ -z $ts ]] || addr=$(tailscale ip -4 "$ts" 2>/dev/null) || addr=''
+    if [[ -n $addr ]] && up "$addr"; then return; fi
+    addr=$home; up "$addr"
+}
+if ! find_addr; then
+    echo "sshtmux: waiting for ${ts:-$home} (ctrl+c stops)" >&2
+    until find_addr; do
+        if (( SECONDS >= 90 )); then
+            echo "sshtmux: not reachable: is it on, and sshd running?" >&2
+            [[ -z $ts ]] || tailscale status >/dev/null 2>&1 ||
+                echo "sshtmux: Tailscale is off here, needed away from home: sudo tailscale up" >&2
+            exit 1
+        fi
         sleep 1
     done
 fi
+echo "sshtmux: $user@$addr" >&2
 
 # LANG and -u: ssh with a command skips the login shell, without a locale tmux
 # draws _ instead of unicode. ServerAlive: a dead connection ends after a minute.
-exec ssh -t -o ServerAliveInterval=15 -o ServerAliveCountMax=4 "$host" "
+# HostKeyAlias: one known host key, whichever address is used.
+exec ssh -t -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -o HostKeyAlias="$home" "$user@$addr" "
     export LANG=\${LANG:-en_US.UTF-8}
     t='tmux -u ${SSHTMUX_ARGS:-}'
     if \$t has-session 2>/dev/null; then exec \$t attach -d; else exec \$t new-session; fi"
