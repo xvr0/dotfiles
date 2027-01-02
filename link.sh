@@ -41,7 +41,7 @@ applications/mimeapps.list      .config/mimeapps.list
 applications/nvim-kitty.desktop .local/share/applications/nvim-kitty.desktop
 bin/hdmi                        bin/hdmi
 bin/usbmount                    bin/usbmount
-bin/eda-tmux.sh                 bin/eda-tmux.sh
+bin/osic                        bin/osic
 bin/snow                        bin/snow
 bin/chat                        bin/chat
 "

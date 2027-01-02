@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# osic - run things in the IIC-OSIC-TOOLS container, in the folder you are in
+#
+#   osic                    shell in the container
+#   osic CMD [ARGS]         run one command:       osic make sim-all
+#   osic -d CMD [ARGS]      run it in the background (GUIs):  osic -d xschem foo.sch
+#   osic -p PDK [CMD]       use another PDK
+#   osic --status           container, image version, PDK for this folder
+#   osic --stop             stop the container
+#   osic --new              delete the container and create a new one, e.g. after
+#                           docker pull hpretl/iic-osic-tools:latest (asks first)
+#
+# Creates or starts the container if needed. It is a container of its own ("osic"), not the
+# one of start_x.sh: that one stops, with every shell in it, when its terminal window is
+# closed, and does not start again after a reboot. This one runs until osic --stop.
+# Below ~/eda/designs the same folder is
+# used inside (/foss/designs/...), anywhere else /foss/designs itself.
+# PDK: -p, else $OSIC_PDK, else ihp-sg13g2 in folders named *sg13g2*, else ihp-sg13cmos5l.
+
+set -euo pipefail
+
+CONTAINER="${OSIC_CONTAINER:-osic}"
+IMAGE="${OSIC_IMAGE:-hpretl/iic-osic-tools:latest}"
+DESIGNS="$(readlink -f "${DESIGNS:-$HOME/eda/designs}")"
+COOKIE="${XDG_STATE_HOME:-$HOME/.local/state}/osic/xauthority"
+
+die()     { echo "osic: $*" >&2; exit 1; }
+usage()   { sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; }
+state() {                        # running, exited, ... or missing
+    docker container inspect -f '{{.State.Status}}' "$CONTAINER" 2>/dev/null | grep . || echo missing
+}
+
+# Write the X login cookie for the container to $COOKIE: it changes with every X session.
+# In place (no mv): a running container has this very file mounted.
+write_cookie() {
+    mkdir -p "$(dirname "$COOKIE")"
+    ( umask 077; touch "$COOKIE" )
+    [[ -n ${DISPLAY:-} ]] || return 0
+    local tmp; tmp=$(mktemp)
+    # ffff: valid for any host name, the container has its own
+    xauth nlist "$DISPLAY" 2>/dev/null | sed 's/^..../ffff/' | xauth -q -f "$tmp" nmerge - 2>/dev/null || true
+    if [[ -s $tmp ]] && ! cmp -s "$tmp" "$COOKIE"; then cat "$tmp" > "$COOKIE"; fi
+    rm -f "$tmp"
+}
+
+# the options of start_x.sh, but no terminal window (--skip) and nothing to wait for
+create() {
+    mkdir -p "$DESIGNS"
+    local gpu=(); [[ ! -d /dev/dri ]] || gpu=(--device /dev/dri)
+    echo "osic: creating container $CONTAINER from $IMAGE" >&2
+    docker run -d --init --name "$CONTAINER" --hostname osic --user "$(id -u):$(id -g)" \
+        --security-opt seccomp=unconfined "${gpu[@]}" \
+        -v "$DESIGNS:/foss/designs" -v /tmp/.X11-unix:/tmp/.X11-unix \
+        -v "$COOKIE:/headless/.xauthority" -e XAUTHORITY=/headless/.xauthority \
+        -e IIC_OSIC_TOOLS_QUIET=1 "$IMAGE" --skip sleep infinity >/dev/null
+}
+
+ensure_running() {
+    write_cookie
+    case "$(state)" in
+        running) ;;
+        missing) create ;;
+        *)       echo "osic: starting $CONTAINER" >&2; docker start "$CONTAINER" >/dev/null ;;
+    esac
+}
+
+here() {                         # this folder inside the container
+    local d; d=$(pwd -P)
+    case "$d/" in
+        "$DESIGNS"/*) echo "/foss/designs${d#"$DESIGNS"}" ;;
+        *)            echo /foss/designs ;;
+    esac
+}
+
+pdk() {
+    if [[ -n ${PDK_OPT:-${OSIC_PDK:-}} ]]; then echo "${PDK_OPT:-$OSIC_PDK}"; return; fi
+    case "$(here)" in *sg13g2*) echo ihp-sg13g2 ;; *) echo ihp-sg13cmos5l ;; esac
+}
+
+PDK_OPT="" DETACH=0
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -h|--help)   usage; exit 0 ;;
+        -p|--pdk)    [[ -n ${2:-} ]] || die "-p needs a PDK name"; PDK_OPT=$2; shift 2 ;;
+        -d|--detach) DETACH=1; shift ;;
+        --status)
+            s=$(state); echo "container  $CONTAINER ($s)"
+            [[ $s != running ]] || docker exec "$CONTAINER" bash -lc \
+                'echo "version    $IIC_OSIC_TOOLS_VERSION"' 2>/dev/null | grep '^version'
+            echo "folder     $(here)"; echo "pdk        $(pdk)"; exit 0 ;;
+        --stop)      docker stop "$CONTAINER" >/dev/null; echo "stopped $CONTAINER"; exit 0 ;;
+        --new)
+            if [[ $(state) != missing ]]; then
+                echo "Deletes $CONTAINER: open programs, shell history and tool settings in it."
+                echo "$DESIGNS is not touched."
+                read -r -p "Continue? [y/N] " a; [[ $a == [yY] ]] || exit 1
+                docker rm -f "$CONTAINER" >/dev/null
+            fi
+            ensure_running; exit 0 ;;
+        --)          shift; break ;;
+        -*)          die "unknown option $1 (osic -h)" ;;
+        *)           break ;;
+    esac
+done
+(( ! DETACH )) || [[ $# -gt 0 ]] || die "-d needs a command"
+
+ensure_running
+
+opts=(-w "$(here)" -e "OSIC_USE_PDK=$(pdk)")
+[[ -z ${DISPLAY:-} ]] || opts+=(-e "DISPLAY=$DISPLAY")
+if (( DETACH )); then opts+=(-d)
+elif [[ -t 0 && -t 1 ]]; then opts+=(-it)
+else opts+=(-i); fi
+[[ $# -gt 0 ]] || set -- bash
+
+# the tool paths, then the PDK, then the command
+# shellcheck disable=SC2016
+exec docker exec "${opts[@]}" "$CONTAINER" bash -c '
+    source /etc/profile.d/iic-osic-tools-setup.sh >/dev/null 2>&1
+    source sak-pdk-script.sh "$OSIC_USE_PDK" >/dev/null
+    [[ $PDK == "$OSIC_USE_PDK" ]] || { echo "osic: no PDK $OSIC_USE_PDK, there are:" $(ls "$PDK_ROOT") >&2; exit 1; }
+    exec "$@"' osic "$@"

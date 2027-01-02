@@ -194,7 +194,7 @@ Missing ones do no harm, only the matching alias or keybinding fails.
 | `~/hdlvis` | nvim `:HDLpreview` | own project, **no git remote**: rsync from the laptop |
 | `texpresso` | nvim `<leader>tx` | github.com/let-def/texpresso |
 | `~/pdks/IHP-Open-PDK` | `$PDK_ROOT`, ngspice | github.com/IHP-GmbH/IHP-Open-PDK; link `~/.spiceinit` to `ihp-sg13g2/libs.tech/ngspice/.spiceinit` in it |
-| iic-osic-tools container, `~/eda/designs` | `eda`, `edat` | github.com/iic-jku/iic-osic-tools, `start_x.sh` |
+| iic-osic-tools container, `~/eda/designs` | `osic` | `docker pull hpretl/iic-osic-tools:latest`, then `bin/osic` creates the container |
 | `~/oss-cad-suite`, `~/apicula-tlvds` | `$OSS_CAD`, `$GOWIN_PACK` | YosysHQ/oss-cad-suite-build; apicula fork: rsync |
 | `/opt/riscv-gnu-toolchain-multi`, `~/riscv` | PATH | rsync or build riscv-gnu-toolchain |
 | `~/matlab_latest` | `matlab` alias, `$mod+m` | low priority. If the GUI segfaults at start: `git show 73266b0:matlab/CRASH_NOTES.md` |

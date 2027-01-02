@@ -159,8 +159,6 @@ function y() {
     fi
     rm -f -- "$tmp"
 }
-alias eda='docker start iic-osic-tools_xserver_uid_1000 >/dev/null; docker exec -it -w /foss/designs iic-osic-tools_xserver_uid_1000 bash'
-alias edat='~/bin/eda-tmux.sh'
 export PATH=$HOME/riscv/bin:$PATH
 export PATH=$HOME/lvas/ModernSystemDesign/riscv-tiny-rv32i/isa/build/lib:$PATH
 export PATH=$HOME/lvas/ModernSystemDesign/riscv-vp-plusplus/vp/build/bin:$PATH
